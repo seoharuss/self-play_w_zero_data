@@ -1,0 +1,107 @@
+# R-Zero
+
+R-Zero self-play (Challenger + Solver, trained with GRPO on verl), with answers
+compared and graded by [CoSineVerifier-Tool-4B](https://huggingface.co/Nanbeige/CoSineVerifier-Tool-4B)
+instead of a rule-based checker. Derived from the J-Zero repo's `baselines/r-zero`.
+
+## Install
+
+```bash
+bash setup_env.sh /abs/path/to/install_root   # SKIP_EVAL=1 skips the judge env and model
+cp env.example.sh my_env.sh                   # fill in the paths, then: source my_env.sh
+```
+
+`setup_env.sh` builds the training env, clones verl at the pinned revision, applies
+`patches/verl-core-rzero-fixes.patch`, and downloads the models. One node with 4 GPUs is
+assumed (tested on 4x B200).
+
+## Run
+
+```bash
+bash launchers/launch_rzero_4b.sh              # also: launch_rzero_8b.sh, launch_rzero_llama3b.sh
+SMOKE=1 bash launchers/launch_rzero_4b.sh      # tiny end-to-end check, about 15 minutes
+```
+
+Checkpoints take about 53 GB per stage on the 4B model, so 10 iterations need about
+1.1 TB in `CKPT_ROOT`. Rerunning skips exported stages and restarts an unfinished stage from its
+beginning.
+
+## Pipeline and GPU use
+
+| Stage | GPU 0, 1 | GPU 2, 3 |
+|---|---|---|
+| Challenger training | trainer + rollout | per step: load solver, answer, unload; load verifier, cluster, unload |
+| Question generation | challenger | challenger |
+| Filter | load solver, answer, unload; load verifier, cluster, unload | same |
+| Solver training | trainer + rollout | trainer + rollout, plus a small verifier on GPU 3 |
+
+During solver training the verifier stays loaded but never competes for compute: the
+reward manager waits for the last rollout of the step before grading, and the actor
+update starts only after grading returns.
+
+## Hyperparameters
+
+| | Challenger | Solver |
+|---|---|---|
+| `data.train_batch_size` | 512 | 512 |
+| `rollout.n` | 4 | 5 |
+| `ppo_mini_batch_size` | 16 | 128 |
+| Steps per iteration | 5 | 15 |
+| Max prompt / response tokens | 2048 / 4096 | 4096 / 4096 |
+| Reward | see below | CoSineVerifier match against the pseudo-label (0/1) |
+
+Common: 10 iterations (`RZERO_NITER`), lr 1e-6, KL coefficient 0.01, clip [0.20, 0.28],
+rollout temperature 1.0, top_p 0.99. Each iteration generates 8000 questions, takes m=10
+solver answers per question (temperature 1.0, top_p 0.99), and keeps questions with
+majority share in [0.25, 0.75].
+
+### Challenger reward
+
+Over one step's whole rollout batch of n = 512 x 4 = 2048:
+
+- Format OK: `max(0, 1 - 2|p_hat - 0.5| - r_rep)`.
+- Format failure: `-1 - 1/n`.
+- `r_rep` is the share of the batch in the question's BLEU cluster (threshold 0.5).
+
+Format OK means exactly one `<question>` and one `</question>`, in order, around a non-empty
+question, and exactly one balanced `\boxed{}` whose content is non-empty and not the prompt's
+`final_answer` placeholder.
+
+## Verifier
+
+`reward/verifier_client.py` is the one path for comparing answers: majority voting, solver
+reward, and the benchmark base grade.
+
+- Majority voting compares an answer only with existing cluster representatives, stopping at
+  the first match. Both directions must agree; the first "no" ends the comparison, so this costs
+  little more than one direction.
+- Identical strings and pairs of plain integers are decided without the model, which skips about
+  half of all comparisons.
+- Unparseable answers (`"None"`) only match each other.
+- A verifier outage stops training instead of producing zero rewards.
+
+### Tool calls
+
+The model may call a Python tool, in about 5% of verifications and almost always once. That
+code is untrusted, because the prompt contains Challenger output. `reward/tool_sandbox.py` runs
+it under rlimits, Landlock and seccomp, which need no namespaces and so work inside a container.
+It needs Landlock ABI 4 (Linux 6.7+) on x86_64. If confinement cannot be installed, the code does
+not run and the model receives a tool error.
+
+## Evaluation
+
+```bash
+bash evaluate/run_solver_eval.sh <checkpoint> <out_dir>
+```
+
+Runs 7 math benchmarks in `benchmarks/data`: CoSineVerifier grades first, then answers scored
+below 0.5 are rechecked by Qwen3.8-27B (`enable_thinking=False`). The judge needs `JUDGE_VENV_PY`.
+The `baseline_pct` reference in `summary.json` was measured with the earlier grader, so its gap
+also reflects the grader change. Greedy for MATH-500/Minerva/OlympiadBench/GSM8K; mean@32 at
+temperature 0.6 for AMC/AIME.
+
+## Tests
+
+```bash
+python -m pytest -q tests -p no:cacheprovider
+```
