@@ -3,7 +3,7 @@
 #   challenger: 2-GPU FSDP trainer (GPU 0,1, rollout colocated) + 2 Flask reward
 #               servers (GPU 2,3, ports 18000-18001).
 #   solver:     gen/filter on all 4 GPU + 4-GPU FSDP trainer.
-# Set SMOKE=1 for a quick end-to-end layout check (1-step, 100 q, 1 iter).
+# Set SMOKE=1 for a quick end-to-end layout check (1-step, 400 q, 1 iter).
 set -uo pipefail
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)
 cd "$SCRIPT_DIR/.."

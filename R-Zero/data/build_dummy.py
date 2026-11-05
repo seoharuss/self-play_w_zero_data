@@ -28,7 +28,7 @@ SYSTEM_PROMPT = (
     "<question>\n{The full problem statement on one or more lines}\n"
     "</question>\n\n"
     r"\boxed{final_answer}"
-    "\n\nDo NOT output anything else - no explanations, no extra markup."
+    "\n\nDo NOT output anything else\u2014no explanations, no extra markup."
 )
 USER_PROMPT = (
     "Generate one new, challenging reasoning question now. "

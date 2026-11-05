@@ -23,8 +23,8 @@ LOG_DIR=${4:?"log_dir required"}
 CKPT_ROOT=${5:?"ckpt_root required"}
 MAX_STEPS=${6:-5}
 SAVE_FREQ=${7:-5}
-TRAIN_BATCH=${RZERO_CHAL_BATCH:-512}
-PPO_MINI_BATCH=${RZERO_CHAL_MINI_BATCH:-16}
+TRAIN_BATCH=${RZERO_CHAL_BATCH:-128}
+PPO_MINI_BATCH=${RZERO_CHAL_MINI_BATCH:-32}
 ROLLOUT_N=4
 
 # Secrets must come from the caller's env; trace is off across the check so the

@@ -23,7 +23,8 @@ SMOKE=1 bash launchers/launch_rzero_4b.sh      # tiny end-to-end check, about 15
 ```
 
 Checkpoints take about 53 GB per stage on the 4B model, so 10 iterations need about
-1.1 TB in `CKPT_ROOT`. Rerunning skips exported stages and restarts an unfinished stage from its
+1.1 TB in `CKPT_ROOT`. Use a new `CKPT_ROOT` after changing hyperparameters, since exports are reused without comparing
+settings. Rerunning skips exported stages and restarts an unfinished stage from its
 beginning.
 
 ## Pipeline and GPU use
@@ -43,9 +44,9 @@ update starts only after grading returns.
 
 | | Challenger | Solver |
 |---|---|---|
-| `data.train_batch_size` | 512 | 512 |
+| `data.train_batch_size` | 128 | 128 |
 | `rollout.n` | 4 | 5 |
-| `ppo_mini_batch_size` | 16 | 128 |
+| `ppo_mini_batch_size` | 32 | 32 |
 | Steps per iteration | 5 | 15 |
 | Max prompt / response tokens | 2048 / 4096 | 4096 / 4096 |
 | Reward | see below | CoSineVerifier match against the pseudo-label (0/1) |
@@ -57,7 +58,7 @@ majority share in [0.25, 0.75].
 
 ### Challenger reward
 
-Over one step's whole rollout batch of n = 512 x 4 = 2048:
+Over one step's whole rollout batch of n = 128 x 4 = 512:
 
 - Format OK: `max(0, 1 - 2|p_hat - 0.5| - r_rep)`.
 - Format failure: `-1 - 1/n`.
@@ -66,6 +67,13 @@ Over one step's whole rollout batch of n = 512 x 4 = 2048:
 Format OK means exactly one `<question>` and one `</question>`, in order, around a non-empty
 question, and exactly one balanced `\boxed{}` whose content is non-empty and not the prompt's
 `final_answer` placeholder.
+
+Question generation applies the same format check, so a rollout the challenger is penalized for
+never becomes solver data. The official code accepts more at that point, taking the last of several
+blocks.
+
+A full run stops with an error if fewer than 128 rows survive the filter, rather than shrinking the batch. Above that the
+dataset is reused as often as 128 x 15 = 1920 rows require, and rollouts are sampled afresh.
 
 ## Verifier
 

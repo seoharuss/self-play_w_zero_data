@@ -2,7 +2,7 @@
 # Orchestrate R-Zero self-play iterations (RZERO_NITER, default 10).
 #
 # env vars:
-#   SMOKE=1   -> 1-step challenger, 100 total questions, 1-step solver, 1 iteration.
+#   SMOKE=1   -> 1-step challenger, 400 total questions, 1-step solver, 1 iteration.
 #                Each of those is overridable via RZERO_SMOKE_{CHAL_STEPS,CHAL_SAVE,
 #                SOLVER_STEPS,SOLVER_SAVE,NUM_Q,NITER}.
 #
@@ -41,11 +41,11 @@ if [[ "${SMOKE:-0}" == "1" ]]; then
     CHAL_SAVE=${RZERO_SMOKE_CHAL_SAVE:-$CHAL_STEPS}
     SOLVER_STEPS=${RZERO_SMOKE_SOLVER_STEPS:-1}
     SOLVER_SAVE=${RZERO_SMOKE_SOLVER_SAVE:-$SOLVER_STEPS}
-    NUM_Q=${RZERO_SMOKE_NUM_Q:-100}
+    NUM_Q=${RZERO_SMOKE_NUM_Q:-400}
     NITER=${RZERO_SMOKE_NITER:-1}
     TAG="smoke"
     export SMOKE=1   # propagate to solver_train.sh
-    export RZERO_CHAL_BATCH=${RZERO_SMOKE_CHAL_BATCH:-16}
+    export RZERO_CHAL_BATCH=${RZERO_SMOKE_CHAL_BATCH:-32}
 else
     CHAL_STEPS=5
     CHAL_SAVE=5
@@ -136,8 +136,8 @@ for ITER in $(seq "$START_ITER" $NITER); do
     echo "[run_rzero] iter $ITER done. solver=$NEW_SOLVER"
 
     # --- (c) Per-iter 7-benchmark eval (CoSineVerifier + LLM recheck, local judge) ---
-    # OFF by default: the paper runs evaluate all iters post-hoc with the
-    # 14-bench sweep. See SKIP_PER_ITER_EVAL above.
+    # OFF by default: evaluate the checkpoints you want afterwards instead.
+    # See SKIP_PER_ITER_EVAL above.
     if [[ "${SMOKE:-0}" != "1" && "$SKIP_PER_ITER_EVAL" != "1" ]]; then
         EVAL_ROOT="$OUT_ROOT/eval_${TAG}"
         mkdir -p "$EVAL_ROOT"

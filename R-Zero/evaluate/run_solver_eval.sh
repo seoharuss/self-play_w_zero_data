@@ -272,6 +272,7 @@ for ds in ds_order:
         "n":               s["n"],
         "base_correct":    s["base_correct"],
         "upgraded":        s["upgraded"],
+        "judge_failures":  s["degenerate"],
     }
 
 _judge = rs.get("model", "qwen38-judge")
@@ -282,6 +283,11 @@ summary = {
 }
 with open(out_path, "w") as fh:
     json.dump(summary, fh, indent=2)
+
+_failures = sum(r.get("judge_failures") or 0 for r in rows.values())
+if _failures:
+    print(f"WARNING: the judge gave no verdict on {_failures} answers, which keep their base grade. "
+          "Scores are lower than a healthy run's; see judge_failures in summary.json.")
 
 # Pretty print
 print()

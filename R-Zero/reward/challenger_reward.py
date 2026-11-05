@@ -36,10 +36,9 @@ import tempfile
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Tuple
 
 import numpy as np
-import regex as re
 import requests
 from joblib import Parallel, delayed
 from nltk.translate.bleu_score import SmoothingFunction, sentence_bleu
@@ -47,32 +46,7 @@ from sklearn.cluster import AgglomerativeClustering
 
 _RECIPE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(_RECIPE, "reward"))
-from answer_equiv import closing_brace, cluster_majority_batch  # noqa: E402
-
-
-_BOXED_OPEN_RE = re.compile(r"\\boxed\s*\{")
-
-
-def parse_challenger_output(text: str) -> Optional[Tuple[str, str]]:
-    """(question, answer) if `text` passes the format check, else None."""
-    if text.count("<question>") != 1 or text.count("</question>") != 1:
-        return None
-    start, end = text.index("<question>") + len("<question>"), text.index("</question>")
-    if end < start:
-        return None
-    question = text[start:end].strip()
-    boxes = list(_BOXED_OPEN_RE.finditer(text))
-    if not question or len(boxes) != 1:
-        return None
-    box_start = boxes[0].end()
-    box_end = closing_brace(text, box_start)
-    if box_end == -1:
-        return None
-    answer = text[box_start:box_end].strip()
-    # Reject the prompt's literal placeholder and its spellings, e.g. final\\_answer.
-    if not answer or "finalanswer" in re.sub(r"[^a-z]", "", answer.lower()):
-        return None
-    return question, answer
+from answer_equiv import cluster_majority_batch, parse_challenger_output  # noqa: E402
 
 
 NUM_SERVERS = int(os.getenv("RZERO_NUM_SERVERS", "2"))
@@ -180,7 +154,7 @@ def _bleu_row(i: int, tokens: List[List[str]]) -> Tuple[int, List[float]]:
 
 
 def _bleu_distance_matrix(sentences: List[str]) -> np.ndarray:
-    # O(n^2) in pure Python, about 5 CPU-minutes at n=2048, hence processes.
+    # O(n^2) in pure Python, hence processes.
     n = len(sentences)
     tokens = [s.split() for s in sentences]
     dist = np.zeros((n, n), dtype=np.float32)

@@ -5,7 +5,7 @@
 #   solver:     gen/filter on all 4 GPU + 4-GPU FSDP trainer.
 # The 8B trainer does not fit on 4 GPUs with the stock (4B) memory settings, so
 # the memory-fit block below is on by default — see it for the failure it fixes.
-# Set SMOKE=1 for a quick end-to-end layout check (1-step, 100 q, 1 iter).
+# Set SMOKE=1 for a quick end-to-end layout check (1-step, 400 q, 1 iter).
 set -uo pipefail
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)
 cd "$SCRIPT_DIR/.."

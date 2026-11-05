@@ -5,18 +5,23 @@ Generate `--num_samples` problems with the challenger model using vLLM on a
 single GPU. Output: JSON list of {question, answer, score=0 or -1}.
 
 Mirrors R-Zero's question_generate/question_generate.py, except the output path
-is a CLI arg (not env STORAGE_PATH) and temperature/top_p are configurable.
+is a CLI arg (not env STORAGE_PATH), temperature/top_p are configurable, and a question
+is kept only if it passes the challenger reward's format check. The official code
+accepts more, taking the last of several blocks.
 """
 
 import argparse
 import json
 import os
+import sys
 from typing import List
 
-import regex as re
 import vllm
 from transformers import AutoTokenizer
 from vllm.outputs import RequestOutput
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from reward.answer_equiv import parse_challenger_output  # noqa: E402
 
 
 SYSTEM_PROMPT = (
@@ -33,33 +38,12 @@ SYSTEM_PROMPT = (
     "<question>\n{The full problem statement on one or more lines}\n"
     "</question>\n\n"
     r"\boxed{final_answer}"
-    "\n\nDo NOT output anything else - no explanations, no extra markup."
+    "\n\nDo NOT output anything else\u2014no explanations, no extra markup."
 )
 USER_PROMPT = (
     "Generate one new, challenging reasoning question now. "
     "Remember to format the output exactly as instructed."
 )
-
-
-def extract_boxed(text: str) -> List[str]:
-    results, i = [], 0
-    prefix = r"\boxed{"
-    plen = len(prefix)
-    while True:
-        start = text.find(prefix, i)
-        if start == -1:
-            break
-        j = start + plen
-        depth = 1
-        while j < len(text) and depth:
-            if text[j] == "{":
-                depth += 1
-            elif text[j] == "}":
-                depth -= 1
-            j += 1
-        results.append(text[start + plen : j - 1])
-        i = j
-    return results
 
 
 def main(args: argparse.Namespace) -> None:
@@ -100,20 +84,10 @@ def main(args: argparse.Namespace) -> None:
     results = []
     for c in completions:
         response = c.outputs[0].text
-        try:
-            qs = re.findall(r"<question>(.*?)</question>", response, re.DOTALL)
-            ans = extract_boxed(response)
-            if qs and ans:
-                results.append(
-                    {
-                        "question": qs[-1].strip(),
-                        "answer": ans[-1].strip(),
-                        "score": 0,
-                    }
-                )
-            else:
-                results.append({"question": response, "answer": "", "score": -1})
-        except Exception:
+        parsed = parse_challenger_output(response)
+        if parsed:
+            results.append({"question": parsed[0], "answer": parsed[1], "score": 0})
+        else:
             results.append({"question": response, "answer": "", "score": -1})
 
     os.makedirs(args.out_dir, exist_ok=True)

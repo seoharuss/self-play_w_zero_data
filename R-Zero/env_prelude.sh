@@ -50,7 +50,7 @@ export VLLM_USE_FLASHINFER=${VLLM_USE_FLASHINFER:-0}
 export VLLM_DISABLE_FLASHINFER_PREFILL=${VLLM_DISABLE_FLASHINFER_PREFILL:-1}
 export VLLM_ATTENTION_BACKEND=${VLLM_ATTENTION_BACKEND:-FLASH_ATTN}
 
-# Reward HTTP timeout: one step asks the solver for 2048 * 10 = 20480 generations.
+# Reward HTTP timeout: one step asks the solver for 512 * 10 = 5120 generations.
 export RZERO_HTTP_TIMEOUT=${RZERO_HTTP_TIMEOUT:-7200}
 
 # Force fully offline tokenizer/model loads by default: transformers >= 5 calls

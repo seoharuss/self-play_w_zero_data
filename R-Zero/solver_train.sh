@@ -79,9 +79,11 @@ if [[ "${SMOKE:-0}" == "1" ]]; then
 else
     VAL_BEFORE_TRAIN=False
     TEST_FREQ=-1
-    MIN_ROWS_REQUIRED=16
-    TRAIN_BATCH=512
-    PPO_MINI_BATCH=128
+    # A full run stops unless the filter leaves a whole batch: shrinking the batch instead
+    # would change a hyperparameter the baselines are compared on, without anyone noticing.
+    MIN_ROWS_REQUIRED=128
+    TRAIN_BATCH=128
+    PPO_MINI_BATCH=32
 fi
 
 LOG_DIR="$ITER_ROOT/logs"
@@ -153,12 +155,15 @@ if [[ "$ROW_COUNT" -lt "$MIN_ROWS_REQUIRED" ]]; then
     exit 1
 fi
 # verl needs train_batch_size <= dataset rows or the dataloader comes back
-# empty. Full-scale runs keep far more rows; this guards small ones.
+# empty. Only smoke runs get here with fewer rows.
 while [[ "$ROW_COUNT" -lt "$TRAIN_BATCH" && "$TRAIN_BATCH" -gt "$MIN_ROWS_REQUIRED" ]]; do
     TRAIN_BATCH=$((TRAIN_BATCH / 2))
     PPO_MINI_BATCH=$(( PPO_MINI_BATCH > TRAIN_BATCH ? TRAIN_BATCH : PPO_MINI_BATCH ))
     echo "[solver_train.sh] adaptive batch: rows=$ROW_COUNT -> train_batch=$TRAIN_BATCH mini=$PPO_MINI_BATCH"
 done
+
+# The dataset is reused as often as the steps require; rollouts are sampled afresh.
+echo "[solver_train.sh] $ROW_COUNT rows, batch $TRAIN_BATCH x $MAX_STEPS steps: each row seen about $(awk "BEGIN { printf \"%.1f\", $TRAIN_BATCH * $MAX_STEPS / $ROW_COUNT }") times"
 
 # --- 3.5 cleanup before verl trainer ---------------------------------------
 # The gen + filter vLLM workers leave their torch.distributed TCPStores holding

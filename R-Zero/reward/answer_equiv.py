@@ -1,7 +1,7 @@
 # Copyright 2024 Bytedance Ltd. and/or its affiliates
 # Licensed under the Apache License, Version 2.0
 """
-Boxed-answer extraction + self-consistency clustering.
+Boxed-answer extraction, the challenger format check, and self-consistency clustering.
 
 Shared by the two places that need a majority vote over solver samples:
 
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import sys
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -62,6 +63,35 @@ def extract_boxed_content(text: str) -> str:
     return UNPARSED if end == -1 else text[start:end].strip()
 
 
+_BOXED_OPEN_RE = re.compile(r"\\boxed\s*\{")
+
+
+def parse_challenger_output(text: str) -> Optional[Tuple[str, str]]:
+    """(question, answer) if `text` passes the format check, else None.
+
+    The one format check: a rollout the challenger is penalized for must not become
+    solver training data either.
+    """
+    if text.count("<question>") != 1 or text.count("</question>") != 1:
+        return None
+    start, end = text.index("<question>") + len("<question>"), text.index("</question>")
+    if end < start:
+        return None
+    question = text[start:end].strip()
+    boxes = list(_BOXED_OPEN_RE.finditer(text))
+    if not question or len(boxes) != 1:
+        return None
+    box_start = boxes[0].end()
+    box_end = closing_brace(text, box_start)
+    if box_end == -1:
+        return None
+    answer = text[box_start:box_end].strip()
+    # Reject the prompt's literal placeholder and its spellings, e.g. final\\_answer.
+    if not answer or "finalanswer" in re.sub(r"[^a-z]", "", answer.lower()):
+        return None
+    return question, answer
+
+
 async def _same_answer(v: Verifier, question: str, a: str, b: str) -> bool:
     # Cheap checks kept from R-Zero, before any model call.
     if a == b or ("no " in a.lower() and "no " in b.lower()):
@@ -84,7 +114,7 @@ async def _cluster_one(v: Verifier, question: str, boxed: Sequence[str]) -> Tupl
     if not counts:
         return "", 0.0, 0
     maj = max(counts, key=counts.get)
-    return maj, counts[maj] / len(answers), len(answers)
+    return maj, counts[maj] / len(boxed), len(answers)
 
 
 def cluster_majority_batch(
@@ -92,8 +122,9 @@ def cluster_majority_batch(
 ) -> List[Tuple[str, float, int]]:
     """For each question, cluster its answers; return (majority, p_hat, n).
 
-    `n` is the number of non-empty entries in the list, and `p_hat` is the majority
-    cluster's share of those. Blocking: call from a thread with no running loop.
+    `p_hat` is the majority cluster's share of the whole list, empty entries included,
+    as in the official solver server, and `n` is the number of non-empty entries.
+    Blocking: call from a thread with no running loop.
     """
 
     async def _run() -> List[Tuple[str, float, int]]:

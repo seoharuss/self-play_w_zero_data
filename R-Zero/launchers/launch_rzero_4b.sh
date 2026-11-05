@@ -1,7 +1,7 @@
 #!/bin/bash
 # R-Zero baseline on Qwen3-4B-Base, 10 iterations, vllm-0.11 training env.
 # RZERO_START_ITER>1 resumes from existing iter(START-1) checkpoints under
-# CKPT_ROOT. Set SMOKE=1 for a quick end-to-end layout check (1-step, 100 q,
+# CKPT_ROOT. Set SMOKE=1 for a quick end-to-end layout check (1-step, 400 q,
 # 1 iter).
 set -uo pipefail
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)

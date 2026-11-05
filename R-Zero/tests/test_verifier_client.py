@@ -107,7 +107,7 @@ def test_cluster_stops_at_first_match():
     # r1, r2 identical; r3 needs comparing with one representative only, in AND mode twice
     # when it matches, never against the duplicate.
     out = ae.cluster_majority_batch(["q"], [["1/2", "1/2", "half", "None", ""]], [URL])
-    assert out == [("1/2", 3 / 4, 4)]
+    assert out == [("1/2", 3 / 5, 4)]  # the empty answer stays in the denominator
     pairs = [m["messages"][1]["content"] for m in CALLS]
     assert len(pairs) == 2
 
