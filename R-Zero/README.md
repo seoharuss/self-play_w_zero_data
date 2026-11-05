@@ -22,8 +22,9 @@ bash launchers/launch_rzero_4b.sh              # also: launch_rzero_8b.sh, launc
 SMOKE=1 bash launchers/launch_rzero_4b.sh      # tiny end-to-end check, about 15 minutes
 ```
 
-Checkpoints take about 53 GB per stage on the 4B model, so 10 iterations need about
-1.1 TB in `CKPT_ROOT`. Use a new `CKPT_ROOT` after changing hyperparameters, since exports are reused without comparing
+Each stage keeps only its HF export, 7.6 GB on the 4B model, and deletes its model and optimizer
+shards after exporting. 10 iterations need about 155 GB in `CKPT_ROOT`, plus about 53 GB while a stage
+is saving and exporting. Use a new `CKPT_ROOT` after changing hyperparameters, since exports are reused without comparing
 settings. Rerunning skips exported stages and restarts an unfinished stage from its
 beginning.
 

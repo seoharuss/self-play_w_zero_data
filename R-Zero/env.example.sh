@@ -4,7 +4,8 @@ export RZERO_VENV=$RZERO_HOME/venv
 export JUDGE_VENV_PY=$RZERO_HOME/venv-eval/bin/python # evaluation only
 export RZERO_ENV_FILE=$RZERO_HOME/rzero.env           # see below
 export OUT_ROOT=${OUT_ROOT:-$RZERO_HOME/outputs}
-# About 53 GB per stage on the 4B model: 10 iterations need about 1.1 TB.
+# On the 4B model each stage keeps 7.6 GB, its HF export: 10 iterations need about
+# 155 GB, plus about 53 GB while a stage is saving and exporting.
 export CKPT_ROOT=${CKPT_ROOT:-$RZERO_HOME/checkpoints}
 export WANDB_DIR=${WANDB_DIR:-$OUT_ROOT}
 

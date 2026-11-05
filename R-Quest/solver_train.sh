@@ -300,6 +300,11 @@ if [[ -d "$CKPT_ACTOR" ]]; then
     # run_rquest.sh skips a stage only once this exists: a crash mid-merge leaves
     # some shards behind, which must not pass as a finished export.
     touch "$HF_DIR/.export_complete"
+    # Only the HF export is used from here on: the next stages load it, and a rerun
+    # restarts an unfinished stage from its beginning. The model and optimizer shards
+    # take about 45 GB per stage.
+    find "$CKPT_DIR/$LATEST" -mindepth 1 -maxdepth 1 ! -name actor -exec rm -rf {} +
+    find "$CKPT_ACTOR" -mindepth 1 -maxdepth 1 ! -name huggingface -exec rm -rf {} +
     echo "[solver_train.sh] HF weights written to $HF_DIR"
 else
     echo "[solver_train.sh] ERROR: no actor dir at $CKPT_ACTOR" >&2
