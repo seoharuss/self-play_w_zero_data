@@ -126,9 +126,13 @@ PER_GPU=$((NUM_Q_TOTAL / NUM_GEN_GPUS))
 echo "[solver_train.sh] generating $NUM_Q_TOTAL questions ($PER_GPU per GPU x $NUM_GEN_GPUS GPUs)"
 
 # --- 1. Generate questions (4 GPU parallel) ---------------------------------
+export RZERO_TIMING_STAGE=filter
+timing_record start 0
+FILTER_T0=$SECONDS
 bash "$SCRIPT_DIR/question_gen/run_parallel.sh" \
     "$CHALLENGER_MODEL" "$EXP_NAME" "$GEN_DIR" "$PER_GPU" \
     2>&1 | tee "$LOG_DIR/gen.log"
+timing_record pool_generate $((SECONDS - FILTER_T0))
 
 # --- 2. Filter via solver (4 GPU parallel) ----------------------------------
 bash "$SCRIPT_DIR/question_filter/run_parallel.sh" \
@@ -136,6 +140,7 @@ bash "$SCRIPT_DIR/question_filter/run_parallel.sh" \
     2>&1 | tee "$LOG_DIR/filter.log"
 
 # --- 3. Build training parquet ---------------------------------------------
+BUILD_T0=$SECONDS
 TRAIN_PARQUET="$PARQUET_DIR/${EXP_NAME}.parquet"
 python "$SCRIPT_DIR/question_filter/upload_to_parquet.py" \
     --in_dir "$FILT_DIR" \
@@ -146,6 +151,9 @@ python "$SCRIPT_DIR/question_filter/upload_to_parquet.py" \
     --replay_seed "${RQUEST_REPLAY_SEED:?set by run_rquest.sh}" \
     --data_source "rquest_self_play" \
     2>&1 | tee "$LOG_DIR/upload.log"
+
+timing_record build_dataset $((SECONDS - BUILD_T0))
+timing_record total $((SECONDS - FILTER_T0))
 
 if [[ ! -s "$TRAIN_PARQUET" ]]; then
     echo "[solver_train.sh] ERROR: empty train parquet" >&2
@@ -169,6 +177,10 @@ done
 # The dataset is reused as often as the steps require; rollouts are sampled afresh.
 echo "[solver_train.sh] $ROW_COUNT rows, batch $TRAIN_BATCH x $MAX_STEPS steps: each row seen about $(awk "BEGIN { printf \"%.1f\", $TRAIN_BATCH * $MAX_STEPS / $ROW_COUNT }") times"
 
+export RZERO_TIMING_STAGE=solver
+timing_record start 0
+SOLVER_T0=$SECONDS
+
 # --- 3.5 cleanup before verl trainer ---------------------------------------
 # The gen + filter vLLM workers leave their torch.distributed TCPStores holding
 # the rendezvous port, breaking the trainer's process_group init.
@@ -185,8 +197,10 @@ NUM_NODES=1
 # It starts before the rollout engines, which measure GPU memory at startup.
 ROLLOUT_N=5
 VERIFIER_GPUS=${RZERO_SOLVER_VERIFIER_GPUS:-3}
+VERIFIER_T0=$SECONDS
 RZERO_VERIFIER_MEM_UTIL=${RZERO_SOLVER_VERIFIER_MEM_UTIL:-0.12} \
     bash "$SCRIPT_DIR/verifier_service/start.sh" "$VERIFIER_GPUS" "$LOG_DIR"
+timing_record verifier_load $((SECONDS - VERIFIER_T0))
 RZERO_VERIFIER_URLS=""
 for G in $VERIFIER_GPUS; do
     RZERO_VERIFIER_URLS+="${RZERO_VERIFIER_URLS:+,}http://127.0.0.1:$((RZERO_VERIFIER_BASE_PORT + G))"
@@ -203,6 +217,7 @@ mkdir -p "$CKPT_DIR"
 # off — but verl still requires the paths to resolve.
 VAL_FILES="['$DATA_DIR/math500.parquet','$DATA_DIR/minervamath.parquet','$DATA_DIR/olympiadbench.parquet']"
 
+TRAINER_T0=$SECONDS
 PYTHONUNBUFFERED=1 PYTHONFAULTHANDLER=1 CUDA_VISIBLE_DEVICES=$TRAIN_GPUS python3 -u -m verl.trainer.main_ppo \
     actor_rollout_ref.rollout.checkpoint_engine.update_weights_bucket_megabytes=2560 \
     algorithm.adv_estimator=grpo \
@@ -284,7 +299,10 @@ PYTHONUNBUFFERED=1 PYTHONFAULTHANDLER=1 CUDA_VISIBLE_DEVICES=$TRAIN_GPUS python3
     2> >(tee "$LOG_DIR/trainer.stderr" >&2) \
     | tee "$LOG_DIR/${EXP_NAME}.log"
 
+timing_record trainer $((SECONDS - TRAINER_T0))
+
 # --- 5. Convert ckpt to HF --------------------------------------------------
+EXPORT_T0=$SECONDS
 LATEST=$(ls -1 "$CKPT_DIR" 2>/dev/null | grep '^global_step_[0-9]\+$' | sort -t_ -k3 -n | tail -1 || true)
 if [[ -z "$LATEST" ]]; then
     echo "[solver_train.sh] ERROR: no checkpoint in $CKPT_DIR" >&2
@@ -306,6 +324,8 @@ if [[ -d "$CKPT_ACTOR" ]]; then
     find "$CKPT_DIR/$LATEST" -mindepth 1 -maxdepth 1 ! -name actor -exec rm -rf {} +
     find "$CKPT_ACTOR" -mindepth 1 -maxdepth 1 ! -name huggingface -exec rm -rf {} +
     echo "[solver_train.sh] HF weights written to $HF_DIR"
+    timing_record export $((SECONDS - EXPORT_T0))
+    timing_record total $((SECONDS - SOLVER_T0))
 else
     echo "[solver_train.sh] ERROR: no actor dir at $CKPT_ACTOR" >&2
     exit 1

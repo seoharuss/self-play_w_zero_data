@@ -47,6 +47,7 @@ from sklearn.cluster import AgglomerativeClustering
 _RECIPE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(_RECIPE, "reward"))
 from answer_equiv import cluster_majority_batch, parse_challenger_output  # noqa: E402
+from rzero_timing import timed  # noqa: E402
 
 
 NUM_SERVERS = int(os.getenv("RZERO_NUM_SERVERS", "2"))
@@ -95,25 +96,33 @@ def _bash(script: str, *args: str) -> None:
 def solver_answers(items: List[Dict]) -> List[Dict]:
     """Load the solver on the reward GPUs, generate m answers per question, unload."""
     gpus, log_dir = os.environ["RZERO_REWARD_GPUS"], os.environ["RZERO_LOG_DIR"]
-    _bash("wait_gpu_free.sh", gpus)
+    with timed("gpu_wait"):
+        _bash("wait_gpu_free.sh", gpus)
     try:
-        _bash("vllm_service/start.sh", os.environ["RZERO_SOLVER_MODEL"], log_dir)
-        return _query_servers(items)
+        with timed("solver_load"):
+            _bash("vllm_service/start.sh", os.environ["RZERO_SOLVER_MODEL"], log_dir)
+        with timed("solver_generate"):
+            return _query_servers(items)
     finally:
-        _bash("vllm_service/stop.sh", log_dir)
+        with timed("solver_unload"):
+            _bash("vllm_service/stop.sh", log_dir)
 
 
 def majority_votes(questions: List[str], boxed_lists: List[List[str]]) -> List[Tuple[str, float, int]]:
     """Load the verifier on the reward GPUs, cluster every question's answers, unload."""
     gpus, log_dir = os.environ["RZERO_REWARD_GPUS"], os.environ["RZERO_LOG_DIR"]
     base = int(os.environ["RZERO_VERIFIER_BASE_PORT"])
-    _bash("wait_gpu_free.sh", gpus)
+    with timed("gpu_wait"):
+        _bash("wait_gpu_free.sh", gpus)
     try:
-        _bash("verifier_service/start.sh", gpus, log_dir)
+        with timed("verifier_load"):
+            _bash("verifier_service/start.sh", gpus, log_dir)
         urls = [f"http://127.0.0.1:{base + int(g)}" for g in gpus.split()]
-        return cluster_majority_batch(questions, boxed_lists, urls)
+        with timed("verifier_cluster"):
+            return cluster_majority_batch(questions, boxed_lists, urls)
     finally:
-        _bash("verifier_service/stop.sh")
+        with timed("verifier_unload"):
+            _bash("verifier_service/stop.sh")
 
 
 def _query_servers(items: List[Dict]) -> List[Dict]:
@@ -233,7 +242,8 @@ def compute_score(
     # ALL rollouts count toward n, format failures included, as in the official
     # caller_penalty.py.
     all_q = [r["question"] for r in server_out]
-    r_rep = cluster_share(all_q)
+    with timed("bleu"):
+        r_rep = cluster_share(all_q)
 
     scores: List[Dict[str, float]] = []
     for i, r in enumerate(server_out):

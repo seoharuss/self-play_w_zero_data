@@ -173,6 +173,34 @@ The `baseline_pct` reference in `summary.json` was measured with the earlier gra
 also reflects the grader change. Greedy for MATH-500/Minerva/OlympiadBench/GSM8K; mean@32 at
 temperature 0.6 for AMC/AIME.
 
+## wandb
+
+Each stage's trainer logs to its own run as it trains. When an iteration ends,
+`reward/merge_iteration_wandb.py` logs the whole iteration to one more run, `rquest_iter<N>_<tag>`
+with job type `iteration`, in the background while the next iteration trains:
+
+| Key | Against | Contents |
+|---|---|---|
+| `challenger_<metric>`, `solver_<metric>` | `challenger_step`, `solver_step` | The trainers' metrics, e.g. `challenger_actor/entropy`, `solver_timing_s/update_actor` |
+| `challenger_time/<name>`, `solver_time/<name>` | `challenger_step`, `solver_step` | Seconds per training step |
+| `timing/<stage>/<name>` | | Seconds over the iteration |
+
+Parts run once per GPU in parallel count as the slowest GPU. Durations are also kept in
+`logs/timing.jsonl` in the iteration's directory, with `logs/wandb_merge.log`. Neither recording nor
+merging can stop training; a failed merge leaves a warning and the stage runs. A rerun merges the
+iterations it goes through that are not merged yet, and `RZERO_START_ITER` skips earlier ones.
+
+| Stage | Names |
+|---|---|
+| `challenger` | `total`, `trainer`, `export`, `rollouts`, `rollout_tail`, `reward_total`, `gpu_wait`, `solver_load`, `solver_generate`, `solver_unload`, `solver_votes`, `solver_answers`, `verifier_load`, `verifier_cluster`, `verifier_unload`, `judge_total`, `judge_load`, `judge_generate` |
+| `filter` | `total`, `pool_generate`, `pool_model_load`, `pool_generation`, `answers_phase`, `solver_model_load`, `solver_votes`, `solver_answers`, `verifier_load`, `verifier_cluster`, `verifier_unload`, `build_dataset` |
+| `solver` | `total`, `trainer`, `export`, `verifier_load`, `rollouts`, `rollout_tail`, `reward_total` |
+| `iteration` | `total`, the sum of the three stages' totals |
+
+`rollouts` is verl's `timing_s/gen` minus `reward_total`, and `rollout_tail` is the time from the first
+finished rollout to the last. `challenger/reward_total` is the reward computation, and the names after
+it are its parts. `solver_votes` and `solver_answers` are inside `solver_generate`, and `judge_load` and `judge_generate` are inside `judge_total`.
+
 ## Tests
 
 ```bash

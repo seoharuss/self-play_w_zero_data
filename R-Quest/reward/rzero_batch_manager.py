@@ -18,11 +18,15 @@ from __future__ import annotations
 
 import asyncio
 import os
+import sys
 import time
 from typing import Any, Dict, List
 
 from verl import DataProto
 from verl.experimental.reward_loop.reward_manager.base import RewardManagerBase
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from rzero_timing import record  # noqa: E402
 
 CHUNK_EXPECT = int(os.environ["RZERO_CHUNK_EXPECT"])
 # Bounds waiting for the batch, so a lost rollout cannot hang the step forever.
@@ -63,6 +67,8 @@ class RZeroBatchManager(RewardManagerBase):
         self._chunk = None
         payloads = chunk.payloads
         print(f"[batch] compute_score start n={len(payloads)} after {time.time() - t0:.0f}s", flush=True)
+        # From the first finished rollout to the last, not the whole generation.
+        record("rollout_tail", time.time() - t0)
         t0 = time.time()
         results = await asyncio.get_running_loop().run_in_executor(
             None,
@@ -77,6 +83,7 @@ class RZeroBatchManager(RewardManagerBase):
             raise RuntimeError(f"compute_score returned {len(results)} results for {len(payloads)} rollouts")
         chunk.results = results
         print(f"[batch] compute_score done n={len(payloads)} in {time.time() - t0:.1f}s", flush=True)
+        record("reward_total", time.time() - t0)
 
     async def run_single(self, data: DataProto) -> dict:
         payload = self._payload(data)

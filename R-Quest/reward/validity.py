@@ -21,6 +21,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 from answer_equiv import extract_boxed_content  # noqa: E402
+from rzero_timing import gpu, timed  # noqa: E402
 
 VALIDITY_VOTES = 9
 # The votes are R-Quest's own task, so they use its sampling. Ordinary math answers
@@ -82,11 +83,13 @@ def gated_answers(model, tokenizer, questions: List[str], validity_params, math_
     """
     if not questions:
         return []
-    votes = model.generate(_render(tokenizer, [validity_chat(q) for q in questions]), validity_params, use_tqdm=True)
+    with timed("solver_votes", gpu()):
+        votes = model.generate(_render(tokenizer, [validity_chat(q) for q in questions]), validity_params, use_tqdm=True)
     rows = [{**evaluate_validity_responses(o.text for o in r.outputs), "results": []} for r in votes]
     passed = [i for i, row in enumerate(rows) if row["validity_decision"] == "VALID"]
     if passed:
-        answers = model.generate(_render(tokenizer, [math_chat(questions[i]) for i in passed]), math_params, use_tqdm=True)
+        with timed("solver_answers", gpu()):
+            answers = model.generate(_render(tokenizer, [math_chat(questions[i]) for i in passed]), math_params, use_tqdm=True)
         for i, r in zip(passed, answers):
             rows[i]["results"] = [extract_boxed_content(o.text) for o in r.outputs]
     return rows

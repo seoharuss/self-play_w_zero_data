@@ -75,3 +75,11 @@ export RZERO_VERIFIER_BASE_PORT=${RZERO_VERIFIER_BASE_PORT:-18200}
 export RZERO_VERIFIER_MEM_UTIL=${RZERO_VERIFIER_MEM_UTIL:-0.5}
 export RZERO_VERIFIER_MAX_MODEL_LEN=${RZERO_VERIFIER_MAX_MODEL_LEN:-16384}
 export RZERO_VERIFIER_PID_DIR=${RZERO_VERIFIER_PID_DIR:-$RAY_TMPDIR/verifier_pids}
+
+# Timing record, read by reward/merge_iteration_wandb.py. reward/rzero_timing.py is the Python side.
+# A failed write must never stop training.
+timing_record() {  # name seconds
+    [[ -n "${RZERO_TIMING_FILE:-}" ]] || return 0
+    printf '{"stage": "%s", "name": "%s", "secs": %s}\n' \
+        "${RZERO_TIMING_STAGE:-other}" "$1" "$2" >> "$RZERO_TIMING_FILE" || true
+}

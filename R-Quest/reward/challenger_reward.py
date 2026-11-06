@@ -49,6 +49,7 @@ from novelty import (  # noqa: E402
     run_judge,
     sample_references,
 )
+from rzero_timing import timed  # noqa: E402
 
 
 # As in the official code; the paper's text says -1. This is R-Zero's -1 on R-Quest's
@@ -100,25 +101,33 @@ def _bash(script: str, *args: str) -> None:
 def solver_answers(items: List[Dict]) -> List[Dict]:
     """Load the solver on the reward GPUs, generate m answers per question, unload."""
     gpus, log_dir = os.environ["RZERO_REWARD_GPUS"], os.environ["RZERO_LOG_DIR"]
-    _bash("wait_gpu_free.sh", gpus)
+    with timed("gpu_wait"):
+        _bash("wait_gpu_free.sh", gpus)
     try:
-        _bash("vllm_service/start.sh", os.environ["RZERO_SOLVER_MODEL"], log_dir)
-        return _query_servers(items)
+        with timed("solver_load"):
+            _bash("vllm_service/start.sh", os.environ["RZERO_SOLVER_MODEL"], log_dir)
+        with timed("solver_generate"):
+            return _query_servers(items)
     finally:
-        _bash("vllm_service/stop.sh", log_dir)
+        with timed("solver_unload"):
+            _bash("vllm_service/stop.sh", log_dir)
 
 
 def majority_votes(questions: List[str], boxed_lists: List[List[str]]) -> List[Tuple[str, float, int]]:
     """Load the verifier on the reward GPUs, cluster every question's answers, unload."""
     gpus, log_dir = os.environ["RZERO_REWARD_GPUS"], os.environ["RZERO_LOG_DIR"]
     base = int(os.environ["RZERO_VERIFIER_BASE_PORT"])
-    _bash("wait_gpu_free.sh", gpus)
+    with timed("gpu_wait"):
+        _bash("wait_gpu_free.sh", gpus)
     try:
-        _bash("verifier_service/start.sh", gpus, log_dir)
+        with timed("verifier_load"):
+            _bash("verifier_service/start.sh", gpus, log_dir)
         urls = [f"http://127.0.0.1:{base + int(g)}" for g in gpus.split()]
-        return cluster_majority_batch(questions, boxed_lists, urls)
+        with timed("verifier_cluster"):
+            return cluster_majority_batch(questions, boxed_lists, urls)
     finally:
-        _bash("verifier_service/stop.sh")
+        with timed("verifier_unload"):
+            _bash("verifier_service/stop.sh")
 
 
 def _query_servers(items: List[Dict]) -> List[Dict]:
@@ -158,9 +167,11 @@ def novelty_stats(questions: Dict[int, str], judged: List[int]) -> Dict[int, Dic
     if not tasks:
         return aggregate_novelty(judged, instances, {})
     gpus, log_dir = os.environ["RZERO_REWARD_GPUS"], os.environ["RZERO_LOG_DIR"]
-    _bash("wait_gpu_free.sh", gpus)
+    with timed("gpu_wait"):
+        _bash("wait_gpu_free.sh", gpus)
     t0 = time.time()
-    labels = run_judge(list(tasks.values()), os.environ["RQUEST_JUDGE_MODEL"], gpus.split(), TEMP_DIR, log_dir, BASE_PORT)
+    with timed("judge_total"):
+        labels = run_judge(list(tasks.values()), os.environ["RQUEST_JUDGE_MODEL"], gpus.split(), TEMP_DIR, log_dir, BASE_PORT)
     print(f"[reward] novelty pairs={len(instances)} unique={len(tasks)} in {time.time() - t0:.1f}s", flush=True)
     return aggregate_novelty(judged, instances, labels)
 

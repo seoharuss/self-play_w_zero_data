@@ -93,9 +93,29 @@ else
     PREV_CHALLENGER="$BASE_MODEL"
 fi
 
+# --- One wandb run per iteration -------------------------------------------
+# Runs in the background on the CPU, so the next iteration does not wait for it.
+merge_iteration() {  # iter challenger_exp solver_exp iter_dir
+    timeout 600 python "$SCRIPT_DIR/reward/merge_iteration_wandb.py" \
+        --iteration "$1" --project "R-Zero-Repro" --name "rzero_iter${1}_$TAG" \
+        --challenger_log "$4/logs/$2.log" --solver_log "$4/logs/$3.log" \
+        --timing_file "$4/logs/timing.jsonl" --marker "$4/logs/.wandb_merged" \
+        > "$4/logs/wandb_merge.log" 2>&1 \
+        || echo "[run_rzero] WARN: wandb merge of iter $1 failed; see $4/logs/wandb_merge.log"
+}
+MERGE_PIDS=()
+wait_for_merges() {
+    if (( ${#MERGE_PIDS[@]} )); then
+        wait "${MERGE_PIDS[@]}" 2>/dev/null || true
+    fi
+}
+trap wait_for_merges EXIT
+
 for ITER in $(seq "$START_ITER" $NITER); do
     ITER_DIR="$OUT_ROOT/iter${ITER}_${TAG}"
     mkdir -p "$ITER_DIR/logs"
+    # Every stage appends its durations here, for the merged run below.
+    export RZERO_TIMING_FILE="$ITER_DIR/logs/timing.jsonl"
 
     # --- (a) Train Challenger ---------------------------------------------
     # Stages whose HF export already exists are skipped, so rerunning after a
@@ -134,6 +154,8 @@ for ITER in $(seq "$START_ITER" $NITER); do
     PREV_CHALLENGER="$NEW_CHALLENGER"
 
     echo "[run_rzero] iter $ITER done. solver=$NEW_SOLVER"
+    merge_iteration "$ITER" "$CHAL_EXP" "$SOL_EXP" "$ITER_DIR" &
+    MERGE_PIDS+=($!)
 
     # --- (c) Per-iter 7-benchmark eval (CoSineVerifier + LLM recheck, local judge) ---
     # OFF by default: evaluate the checkpoints you want afterwards instead.

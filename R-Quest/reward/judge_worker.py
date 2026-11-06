@@ -12,6 +12,7 @@ from typing import Callable, Dict, List
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from novelty import JUDGE_MEM_UTIL, JUDGE_SEED, parse_label, sampling_options  # noqa: E402
+from rzero_timing import gpu, timed  # noqa: E402
 
 BATCH_SIZE = 8192
 
@@ -55,19 +56,21 @@ def main() -> None:
         from vllm import LLM, SamplingParams
 
         sampling = SamplingParams(**sampling_options())
-        model = LLM(
-            model=args.model,
-            tokenizer=args.model,
-            dtype="bfloat16",
-            tensor_parallel_size=1,
-            gpu_memory_utilization=JUDGE_MEM_UTIL,
-            seed=JUDGE_SEED,
-            enable_prefix_caching=True,
-        )
-        labels = generate_with_deferred_retry(
-            tasks,
-            lambda prompts: [o.outputs[0].text for o in model.generate(prompts, sampling, use_tqdm=True)],
-        )
+        with timed("judge_load", gpu()):
+            model = LLM(
+                model=args.model,
+                tokenizer=args.model,
+                dtype="bfloat16",
+                tensor_parallel_size=1,
+                gpu_memory_utilization=JUDGE_MEM_UTIL,
+                seed=JUDGE_SEED,
+                enable_prefix_caching=True,
+            )
+        with timed("judge_generate", gpu()):
+            labels = generate_with_deferred_retry(
+                tasks,
+                lambda prompts: [o.outputs[0].text for o in model.generate(prompts, sampling, use_tqdm=True)],
+            )
 
     with open(args.output, "w", encoding="utf-8") as fh:
         for key, label in labels.items():

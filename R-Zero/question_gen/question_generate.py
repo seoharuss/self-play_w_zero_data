@@ -22,6 +22,7 @@ from vllm.outputs import RequestOutput
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from reward.answer_equiv import parse_challenger_output  # noqa: E402
+from reward.rzero_timing import gpu, timed  # noqa: E402
 
 
 SYSTEM_PROMPT = (
@@ -50,12 +51,13 @@ def main(args: argparse.Namespace) -> None:
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
-    model = vllm.LLM(
-        model=args.model,
-        tokenizer=args.model,
-        gpu_memory_utilization=args.gpu_mem_util,
-        seed=int(args.seed),
-    )
+    with timed("pool_model_load", gpu()):
+        model = vllm.LLM(
+            model=args.model,
+            tokenizer=args.model,
+            gpu_memory_utilization=args.gpu_mem_util,
+            seed=int(args.seed),
+        )
     chat = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": USER_PROMPT},
@@ -77,9 +79,10 @@ def main(args: argparse.Namespace) -> None:
         stop_token_ids=[tokenizer.eos_token_id],
     )
     print(f"[gen seed={args.seed}] generating {args.num_samples}")
-    completions: List[RequestOutput] = model.generate(
-        [prompt] * args.num_samples, sampling_params=sp
-    )
+    with timed("pool_generation", gpu()):
+        completions: List[RequestOutput] = model.generate(
+            [prompt] * args.num_samples, sampling_params=sp
+        )
 
     results = []
     for c in completions:

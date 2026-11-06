@@ -28,6 +28,7 @@ export VLLM_SKIP_DEEP_GEMM_WARMUP=1
 
 GPUS=(${RZERO_GEN_GPUS:-0 1 2 3})
 bash "$SCRIPT_DIR/../wait_gpu_free.sh" "${GPUS[*]}"
+PHASE_T0=$SECONDS
 PIDS=()
 for i in "${!GPUS[@]}"; do
     GPU=${GPUS[$i]}
@@ -58,10 +59,14 @@ wait_all() {
 
 echo "[run_parallel.sh] answer pids: ${PIDS[*]}"
 wait_all "${PIDS[@]}"
+timing_record answers_phase $((SECONDS - PHASE_T0))
 
 # --- Phase 2: cluster answers with the verifier -----------------------------
 bash "$SCRIPT_DIR/../wait_gpu_free.sh" "${GPUS[*]}"
+PHASE_T0=$SECONDS
 bash "$SCRIPT_DIR/../verifier_service/start.sh" "${GPUS[*]}" "$LOG_DIR"
+timing_record verifier_load $((SECONDS - PHASE_T0))
+PHASE_T0=$SECONDS
 
 PIDS=()
 for i in "${!GPUS[@]}"; do
@@ -78,6 +83,9 @@ done
 echo "[run_parallel.sh] cluster pids: ${PIDS[*]}"
 RC=0
 wait_all "${PIDS[@]}" || RC=1
+timing_record verifier_cluster $((SECONDS - PHASE_T0))
+PHASE_T0=$SECONDS
 bash "$SCRIPT_DIR/../verifier_service/stop.sh"
+timing_record verifier_unload $((SECONDS - PHASE_T0))
 bash "$SCRIPT_DIR/../wait_gpu_free.sh" "${GPUS[*]}" || RC=1
 exit $RC

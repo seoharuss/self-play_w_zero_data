@@ -15,6 +15,8 @@ source "$RZERO_VENV/bin/activate"
 
 SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 source "$SCRIPT_DIR/env_prelude.sh"
+export RZERO_TIMING_STAGE=challenger
+timing_record start 0
 
 SOLVER_MODEL=${1:?"solver_model_path required"}
 INIT_MODEL=${2:?"challenger_init_model_path required"}
@@ -85,6 +87,7 @@ NUM_NODES=1
 CKPT_DIR="$CKPT_ROOT/$EXP_NAME"
 mkdir -p "$CKPT_DIR"
 
+TRAINER_T0=$SECONDS
 PYTHONUNBUFFERED=1 PYTHONFAULTHANDLER=1 CUDA_VISIBLE_DEVICES=$TRAIN_GPUS python3 -u -m verl.trainer.main_ppo \
     actor_rollout_ref.rollout.checkpoint_engine.update_weights_bucket_megabytes=2560 \
     algorithm.adv_estimator=grpo \
@@ -166,7 +169,10 @@ PYTHONUNBUFFERED=1 PYTHONFAULTHANDLER=1 CUDA_VISIBLE_DEVICES=$TRAIN_GPUS python3
     2> >(tee "$LOG_DIR/trainer.stderr" >&2) \
     | tee "$LOG_DIR/${EXP_NAME}.log"
 
+timing_record trainer $((SECONDS - TRAINER_T0))
+
 # --- 4. Convert FSDP ckpt -> HF ---------------------------------------------
+EXPORT_T0=$SECONDS
 LATEST=$(ls -1 "$CKPT_DIR" 2>/dev/null | grep '^global_step_[0-9]\+$' | sort -t_ -k3 -n | tail -1 || true)
 if [[ -z "$LATEST" ]]; then
     echo "[challenger_train.sh] ERROR: no checkpoint in $CKPT_DIR" >&2
@@ -188,6 +194,8 @@ if [[ -d "$CKPT_ACTOR" ]]; then
     find "$CKPT_DIR/$LATEST" -mindepth 1 -maxdepth 1 ! -name actor -exec rm -rf {} +
     find "$CKPT_ACTOR" -mindepth 1 -maxdepth 1 ! -name huggingface -exec rm -rf {} +
     echo "[challenger_train.sh] HF weights written to $HF_DIR"
+    timing_record export $((SECONDS - EXPORT_T0))
+    timing_record total "$SECONDS"
 else
     echo "[challenger_train.sh] ERROR: no actor dir at $CKPT_ACTOR" >&2
     exit 1

@@ -20,6 +20,7 @@ from transformers import AutoTokenizer
 
 # Shared with vllm_service/start_vllm_server.py so the two cannot drift apart.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from reward.rzero_timing import gpu, timed  # noqa: E402
 from reward.validity import VALIDITY_VOTES, VOTE_SAMPLING, gated_answers  # noqa: E402
 
 
@@ -43,12 +44,13 @@ def main(args: argparse.Namespace) -> None:
     questions = [item["question"] for item in correct]
 
     tokenizer = AutoTokenizer.from_pretrained(args.model)
-    model = vllm.LLM(
-        model=args.model,
-        tokenizer=args.model,
-        gpu_memory_utilization=args.gpu_mem_util,
-        seed=int(args.seed),
-    )
+    with timed("solver_model_load", gpu()):
+        model = vllm.LLM(
+            model=args.model,
+            tokenizer=args.model,
+            gpu_memory_utilization=args.gpu_mem_util,
+            seed=int(args.seed),
+        )
     # Paper Appendix B.1.1: top_p=0.99, top_k unspecified. R-Zero official adds
     # top_k=40 + top_p=1.0; we follow the paper.
     sp = vllm.SamplingParams(
