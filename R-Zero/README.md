@@ -76,6 +76,30 @@ blocks.
 A full run stops with an error if fewer than 128 rows survive the filter, rather than shrinking the batch. Above that the
 dataset is reused as often as 128 x 15 = 1920 rows require, and rollouts are sampled afresh.
 
+### Where this departs from the paper and the official code
+
+| | Paper | Official code | Here |
+|---|---|---|---|
+| Prompts per step | not stated | 512 | 128 |
+| Optimizer updates per stage, Challenger / Solver | not stated | about 128 / 56 | 20 / 60 |
+| Loss averaging | per response, then over responses | the same in effect | over all tokens (verl default) |
+| Weight decay | 1e-2 | 1e-2 | 0 |
+| Learning rate in a stage's first step | not stated | 0 (a warmup side effect) | 1e-6 |
+| Challenger reward, format OK | `max(0, 1 - 2\|p - 1/2\| - r_rep)` | `min(p, 1 - p) - r_rep` | the paper's |
+| Challenger reward, format failure | 0 | `-1 - 1/n` | the official code's |
+| Format check | `<question>` tags | last block; a missing `\boxed{}` passes | strict (above) |
+| Answer comparison | majority vote | `grade_answer`, either direction | CoSineVerifier, both directions |
+| Solver answers, sampling | top_p 0.99 | top_p 1.0, top_k 40 | the paper's |
+| Question generation, top_p | not stated | 0.95 | 0.99 |
+| Filter: answers m, band | 10, [0.25, 0.75] | 9, [0.3, 0.8] | the paper's |
+| Solver reward | 0/1 | 0.9 x correct + 0.1 x `<think>` format | the paper's |
+| Clip range, KL estimator | not stated | [0.2, 0.3], `low_var_kl` | [0.20, 0.28], `low_var_kl+` |
+| Iterations | 3 to 4 reported | 5 | 10 |
+
+The same as the official code: fp32 master weights with bf16 forward, a bf16 export between
+stages, and a new optimizer for every stage. `audit/REPORT.md` at the repo root has the sources
+and measurements.
+
 ## Verifier
 
 `reward/verifier_client.py` is the one path for comparing answers: majority voting, solver

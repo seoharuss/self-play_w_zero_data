@@ -48,17 +48,18 @@ Each item was measured or re-read in code; details and evidence are in `audit/RE
 - The eval judge (vLLM 0.23, Qwen3.8-27B) stalled on one request during the audit's 4% eval smoke (aime25). `llm_recheck.py` then waited about 27 min before giving up (worst case 180 s timeout x 3 client retries x 3 judge retries), left 6 samples at their base grade and exited 0. Check `judge_failures` in `summary.json`; rerun the recheck when it is not 0. The cause of the stall is unknown.
 - Timing on this server: R-Zero iteration about 2 h 20 min at full settings (estimate from a full-length stage run with 2,000 questions); smoke about 22 min per iteration for R-Zero and 19 min for R-Quest.
 
-## Open decisions (the user decides; see REPORT.md section 6)
+## Decisions (made by the user on 2026-11-11, after reading the audit)
 
-- D1 export precision: keep bf16 (recommended, same as official) or export fp32 (`audit/tools/export_fp32.py` is a bit-exact prototype, 15 GB per export).
-- D2 rollout batch and Challenger update count: official settings (4x compute), or keep 128 prompts and state the difference in the paper.
-- D3 loss aggregation: switch to `seq-mean-token-mean` (recommended, matches papers and official code) or keep `token-mean`.
-- D4 weight decay: 0.01 as in the paper and official code (recommended) or keep 0.0.
-- D5 format check: keep strict (recommended) or use the official lenient parse.
-- D6 add a "differences from paper and official code" table to `R-Zero/README.md`; remove no-op overrides.
-- D7 merge `audit/baselines` into `main` and push.
+These settings are fixed for R-Zero and R-Quest, and R-Palette-Ours must use the same ones so the comparison is fair.
 
-Whatever is chosen must be applied to R-Zero, R-Quest and R-Palette-Ours alike. D3 and D4 can be set without code changes through `RZERO_EXTRA_HYDRA`.
+- Export between stages stays bf16, as in the official code.
+- Batch sizes stay as they are: `data.train_batch_size=128`, `ppo_mini_batch_size=32` for both stages.
+- Loss aggregation stays verl's default (`token-mean`).
+- Weight decay stays off (0.0).
+- The strict format check stays.
+- `R-Zero/README.md` now lists the differences from the paper and the official code in one compact table; keep it in step with the scripts.
+
+Still open: the eval judge stall (see the facts above) has no fix, and the no-op Hydra overrides are still in the train scripts.
 
 ## Working rules for this repo
 

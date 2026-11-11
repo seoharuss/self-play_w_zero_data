@@ -304,6 +304,8 @@ stage가 끝난 뒤 (a) fp32 shard와 시작 모델의 차이, (b) bf16 export�
 
 ## 6. 결정이 필요한 항목
 
+> **결정 결과 (2026-11-11, 보고서를 읽은 뒤 사용자가 결정).** D1: bf16 유지. D2: 현재 설정 유지(`data.train_batch_size=128`, `ppo_mini_batch_size=32`). D3: verl 기본값(`token-mean`) 유지. D4: weight decay 0.0 유지. D5: 엄격한 형식 검사 유지. D6: R-Zero README에 차이표 추가함. D7: `main`에 합치고 push함. 아래 표는 결정 당시의 선택지와 제 권고를 그대로 둔 기록입니다.
+
 아래 결정은 baseline 숫자를 바꿉니다. 어느 쪽을 고르든 R-Zero, R-Quest, R-Palette-Ours 세 방법에 같은 선택을 적용해야 비교가 공정합니다. 각 항목의 첫 선택지가 제 권고입니다.
 
 ### D1. stage 사이의 export precision (M0, 5절)
