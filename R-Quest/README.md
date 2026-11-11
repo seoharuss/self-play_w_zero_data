@@ -25,9 +25,10 @@ hyperparameters match, and only the components below differ. Ported from the off
 - Rejected by the gate (`u >= 5/9`, where `u` is the INVALID share of the 9 votes): `1/2 - u`.
 - Otherwise: `novelty * min(s, 1 - s)`, where `s` is the majority share of the 10 answers.
 
-`min(s, 1 - s)` is exactly half of R-Zero's `1 - 2|s - 1/2|`, and -0.5 is likewise half of R-Zero's
-format penalty. GRPO divides each group's advantages by their standard deviation, so this common
-scale cancels out and the two baselines stay comparable.
+`min(s, 1 - s)` is exactly half of R-Zero's `1 - 2|s - 1/2|`, and -0.5 is half of R-Zero's format
+penalty up to its `1/n` term (R-Zero's is `-1 - 1/n`, about -1.002 at n = 512). GRPO divides each
+group's advantages by their standard deviation, so this common scale cancels out and the two
+baselines stay comparable. The gate penalty and the novelty factor have no R-Zero counterpart.
 
 Novelty is 0 if any of the K=8 comparisons says SAME_TYPE, and 1 otherwise. References are sampled
 from all the batch's format-OK questions, gate-rejected ones included. An unparseable verdict
@@ -71,8 +72,9 @@ Other choices:
 - Filter math votes: 10, as the paper says and R-Zero uses. The official code uses 9.
 - Format failure: -0.5, as the official code does. The paper's text says -1.
 - Format check: strict, as in R-Zero, in the reward and at question generation. The official code
-  accepts more in both, and its reward takes one character of the answer, which only checks that it
-  exists.
+  accepts more in both. Its reward keeps the last character of what the box parser returns, and
+  that parser returns the string `"None"` when there is no box, so a rollout without any
+  `\boxed{}` also passes there; only an empty question or an empty last box fails.
 - Too few rows: a full run stops with an error if the mixed dataset, replay included, has fewer than
   128 rows, which takes 116 surviving questions, as the official code does. Above that
   the dataset is reused as often as 128 x 15 = 1920 rows require, and rollouts are sampled afresh.

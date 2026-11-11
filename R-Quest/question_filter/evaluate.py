@@ -51,8 +51,8 @@ def main(args: argparse.Namespace) -> None:
             gpu_memory_utilization=args.gpu_mem_util,
             seed=int(args.seed),
         )
-    # Paper Appendix B.1.1: top_p=0.99, top_k unspecified. R-Zero official adds
-    # top_k=40 + top_p=1.0; we follow the paper.
+    # Same sampling as ../R-Zero (its paper's top_p=0.99, no top_k), kept for the comparison.
+    # The R-Quest paper and official code use top_p=1.0, top_k=40 here; see the README.
     sp = vllm.SamplingParams(
         max_tokens=args.max_tokens,
         temperature=1.0,
