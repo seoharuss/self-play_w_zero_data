@@ -45,7 +45,7 @@ Each item was measured or re-read in code; details and evidence are in `audit/RE
 - Hydra overrides with no effect on this code path: `data.truncation`, `reward.reward_manager.module.name`, `algorithm.kl_ctrl.kl_coef`, `rollout.val_kwargs.*`, `ref.fsdp_config.param_offload`. `actor.grad_clip` is a dead key; `optim.clip_grad` is the live one.
 - R-Quest replay data (1,943 rows) has no overlap with the 7 benchmarks.
 - `evaluate/run_solver_eval.sh` now records the model and subsample in `<out_dir>/responses/.eval_source` and refuses a mismatch, because existing responses are reused.
-- The eval judge (vLLM 0.23, Qwen3.8-27B) stalled on one request during the audit's 4% eval smoke (aime25). `llm_recheck.py` then waits up to about 27 min (180 s timeout x 3 client retries x 3 judge retries) and leaves that dataset at its base grade. Check `judge_failures` in `summary.json`; rerun the recheck when it is not 0. The cause of the stall is unknown.
+- The eval judge (vLLM 0.23, Qwen3.8-27B) stalled on one request during the audit's 4% eval smoke (aime25). `llm_recheck.py` then waited about 27 min before giving up (worst case 180 s timeout x 3 client retries x 3 judge retries), left 6 samples at their base grade and exited 0. Check `judge_failures` in `summary.json`; rerun the recheck when it is not 0. The cause of the stall is unknown.
 - Timing on this server: R-Zero iteration about 2 h 20 min at full settings (estimate from a full-length stage run with 2,000 questions); smoke about 22 min per iteration for R-Zero and 19 min for R-Quest.
 
 ## Open decisions (the user decides; see REPORT.md section 6)

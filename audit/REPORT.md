@@ -140,7 +140,7 @@ R-Quest README의 "Where this departs from the official R-Quest" 표에 이미 �
 
 ### 3.3 확인하지 못한 것
 
-- **평가의 전체 실행**: 7개 benchmark 전체 평가는 돌리지 않았습니다. 4% 표본으로만 돌렸고, 그중 aime25는 judge가 멈춰 재검이 끝나지 않았습니다(M6).
+- **평가의 전체 실행**: 7개 benchmark 전체 평가는 돌리지 않았습니다. 4% 표본으로만 돌렸고, 그중 aime25는 judge가 멈춰 6개 표본의 재검이 빠졌습니다(M6).
 - **R-Quest의 본 설정 길이 실행**: R-Quest는 smoke(1 step)만 돌렸습니다. precision 측정과 step별 추이는 R-Zero에서만 실측했습니다. 두 baseline의 trainer 설정이 같으므로 결과도 같을 것으로 보지만 확인한 것은 아닙니다.
 - **3회 이상의 iteration**: stage 인계는 iteration 2까지만 실행으로 확인했습니다. 3회 이후는 같은 코드 경로입니다.
 - **8B, Llama launcher**: 실행하지 않았습니다(4.5절).
@@ -198,7 +198,7 @@ R-Quest README의 "Where this departs from the official R-Quest" 표에 이미 �
 - weight decay 0.0(Z4), rollout 수(Z1), update 수(Z2), loss 집계(Z3), 형식 실패 reward가 논문과 다름(Z9), iteration 10회(Z17)가 차이라는 표시 없이 값만 있거나 아예 없습니다. 이 보고서의 2.1절이 그 목록입니다.
 
 **M6. 평가의 재검 judge가 멈추면 그 dataset은 1차 채점 점수로 남고, 멈춤 처리에 최대 약 27분이 걸립니다.** (예시 "조용히 실패하는 지점", 평가 smoke에서 실제로 발생, 미수정)
-- 측정: 평가 smoke에서 6개 dataset은 정상 채점됐습니다(judge 판정 139건 모두 "No", upgrade 0건, box 없음 9건). 7번째 dataset(aime25)의 재검 중 judge(vLLM 0.23, Qwen3.8-27B)가 요청 1건을 잡은 채 생성 속도 0 token/s로 멈췄습니다(`judge_serve.log`, GPU 사용률 100%). 평가는 이 요청을 기다리느라 그 뒤 25분 넘게 끝나지 않았고, 걸어 둔 40분 제한으로 종료시켰습니다.
+- 측정: 평가 smoke에서 6개 dataset은 정상 채점됐습니다(judge 판정 139건 모두 "No", upgrade 0건, box 없음 9건). 7번째 dataset(aime25)의 재검 중 judge(vLLM 0.23, Qwen3.8-27B)가 요청 1건을 잡은 채 생성 속도 0 token/s로 멈췄습니다(`judge_serve.log`, GPU 사용률 100%). 평가는 이 요청을 기다리느라 약 27분을 더 쓴 뒤 `JUDGE STALL`을 출력하고, 남은 6개 표본을 1차 채점 점수로 둔 채 exit 0으로 끝났습니다(전체 32분. 정상이라면 약 5분). `summary.json`에 `judge_failures: 6`과 경고 한 줄이 남았습니다.
 - 근거: `evaluate/llm_recheck.py:292-320`은 150초 동안 verdict가 없으면 남은 표본을 1차 채점 점수로 두고 넘어가도록 되어 있습니다. 그러나 이미 실행 중인 요청은 취소되지 않고, `ThreadPoolExecutor`가 끝날 때 그 thread들을 기다립니다. 요청 하나는 timeout 180초 × OpenAI client 기본 재시도 3회 × `local_max_retries` 3회로 최대 약 27분입니다.
 - 영향: 멈춘 dataset의 점수가 재검 없이 낮게 나옵니다. `summary.json`의 `judge_failures`에 개수가 남고 경고가 한 줄 출력되지만 실행은 성공으로 끝납니다. 멈춤 자체의 원인은 확인하지 못했습니다(코드 주석에 "vllm v1 EngineCore 0-tok/s stall"로 알려진 현상).
 - 권고: 평가 뒤 `judge_failures`가 0이 아니면 그 dataset의 재검만 다시 돌리세요(`recheck/` 결과를 지우고 `llm_recheck.py` 재실행). 방법 간 비교에는 `judge_failures`가 0인 평가만 쓰는 것이 안전합니다.
@@ -361,7 +361,7 @@ stage가 끝난 뒤 (a) fp32 shard와 시작 모델의 차이, (b) bf16 export�
 | R-Zero 본 설정 길이, 1 iteration | 같은 사본 | Challenger 5 step × 128 prompt, Solver 15 step × 128 prompt, 질문 2,000개 | exit 0 | 84분 |
 | R-Quest smoke, 2 iteration | 실제 repo (`a913889`) | `SMOKE=1 RZERO_SMOKE_NITER=2` | exit 0 | 37분 |
 | R-Zero smoke, 1 iteration | 실제 repo (`a913889`) | `SMOKE=1` | exit 0 | 18분 |
-| 평가 smoke | 실제 repo | `SOLV_DP_TOTAL=100`(각 benchmark의 4%), 본 설정 길이 실행의 Solver export | 6개 dataset 채점 정상. aime25 재검에서 judge 정지(M6). 40분 제한으로 종료 | 40분(제한) |
+| 평가 smoke | 실제 repo | `SOLV_DP_TOTAL=100`(각 benchmark의 4%), 본 설정 길이 실행의 Solver export | exit 0. 6개 dataset 채점 정상. aime25 재검에서 judge 정지, 6개 표본은 1차 점수로 남음(M6) | 32분 |
 | 단위 테스트 | 실제 repo | `pytest tests` | R-Zero 62개 통과, R-Quest 96개 통과 / 4개 skip | 각 약 90초 |
 
 smoke에서 확인한 실제 값(자세한 값은 `audit/measurements/`와 4절, 5절):
