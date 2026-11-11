@@ -21,15 +21,16 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 from answer_equiv import extract_boxed_content  # noqa: E402
+from prompts import SOLVER_SAMPLING, Chat, render, solver_chat  # noqa: E402
 from rzero_timing import gpu, timed  # noqa: E402
 
 VALIDITY_VOTES = 9
-# The votes are R-Quest's own task, so they use its sampling. Ordinary math answers
-# use the same sampling as the R-Zero baseline, set by the callers.
+# The votes are R-Quest's own task, so they use its sampling. Ordinary math answers use
+# prompts.SOLVER_SAMPLING, the same as the R-Zero baseline, for the comparison; the R-Quest
+# paper and official code use top_p=1.0, top_k=40 there too (see the README).
 VOTE_SAMPLING = {"temperature": 1.0, "top_p": 1.0, "top_k": 40}
 INVALID_MAJORITY = 5
 INVALID_TARGET = "INVALID"
-SOLVER_SYSTEM = "Please reason step by step, and put your final answer within \\boxed{}."
 
 _TEXT_WRAP = re.compile(r"\\text[a-z]*\s*\{(.*)\}", re.DOTALL)
 
@@ -37,12 +38,8 @@ with open(os.path.join(_HERE, "validity_solver.jinja"), encoding="utf-8") as _fh
     _VALIDITY_TEMPLATE = Template(_fh.read().strip())
 
 
-def validity_chat(question: str) -> List[Dict[str, str]]:
+def validity_chat(question: str) -> Chat:
     return [{"role": "user", "content": _VALIDITY_TEMPLATE.render(content=question).strip()}]
-
-
-def math_chat(question: str) -> List[Dict[str, str]]:
-    return [{"role": "system", "content": SOLVER_SYSTEM}, {"role": "user", "content": question}]
 
 
 def is_invalid_answer(answer: str) -> bool:
@@ -68,11 +65,13 @@ def evaluate_validity_responses(responses: Iterable[str]) -> Dict[str, Any]:
     }
 
 
-def _render(tokenizer, chats: List[List[Dict[str, str]]]) -> List[str]:
-    return [
-        tokenizer.apply_chat_template(c, tokenize=False, add_generation_prompt=True, add_special_tokens=True)
-        for c in chats
-    ]
+def gate_sampling(vllm, tokenizer, n_answers: int):
+    """SamplingParams for the votes and for the math answers, in gated_answers' order."""
+    common = {"max_tokens": 4096, "stop_token_ids": [tokenizer.eos_token_id]}
+    return (
+        vllm.SamplingParams(n=VALIDITY_VOTES, **common, **VOTE_SAMPLING),
+        vllm.SamplingParams(n=n_answers, **common, **SOLVER_SAMPLING),
+    )
 
 
 def gated_answers(model, tokenizer, questions: List[str], validity_params, math_params) -> List[Dict[str, Any]]:
@@ -84,12 +83,12 @@ def gated_answers(model, tokenizer, questions: List[str], validity_params, math_
     if not questions:
         return []
     with timed("solver_votes", gpu()):
-        votes = model.generate(_render(tokenizer, [validity_chat(q) for q in questions]), validity_params, use_tqdm=True)
+        votes = model.generate(render(tokenizer, [validity_chat(q) for q in questions]), validity_params, use_tqdm=True)
     rows = [{**evaluate_validity_responses(o.text for o in r.outputs), "results": []} for r in votes]
     passed = [i for i, row in enumerate(rows) if row["validity_decision"] == "VALID"]
     if passed:
         with timed("solver_answers", gpu()):
-            answers = model.generate(_render(tokenizer, [math_chat(questions[i]) for i in passed]), math_params, use_tqdm=True)
+            answers = model.generate(render(tokenizer, [solver_chat(questions[i]) for i in passed]), math_params, use_tqdm=True)
         for i, r in zip(passed, answers):
             rows[i]["results"] = [extract_boxed_content(o.text) for o in r.outputs]
     return rows

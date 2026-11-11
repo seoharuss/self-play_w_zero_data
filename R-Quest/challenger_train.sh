@@ -1,11 +1,11 @@
 #!/bin/bash
 # Train the challenger with verl GRPO.
-#   GPUs 0,1: FSDP trainer (rollout n=4, per R-Zero questioner_train_penalty.sh).
-#   GPUs 2,3: per step, reward/challenger_reward.py swaps three models in turn: the
-#             *current* solver (validity votes and math answers), CoSineVerifier
-#             (clusters the answers), and the frozen base model (novelty judge).
+#   RZERO_CHAL_TRAIN_GPUS (0,1): FSDP trainer and rollout (n=4, per R-Zero questioner_train_penalty.sh).
+#   RZERO_REWARD_GPUS (2 3):     per step, reward/challenger_reward.py swaps three models in turn: the
+#                                *current* solver (validity votes and math answers), CoSineVerifier
+#                                (clusters the answers), and the frozen base model (novelty judge).
 #
-# Usage: bash challenger_train.sh <solver_model_path> <challenger_init_model_path> <exp_name> <log_dir> <ckpt_root> [max_steps] [save_freq]
+# Usage: bash challenger_train.sh <solver_model> <challenger_init_model> <exp_name> <log_dir> <ckpt_root> <steps> <batch> <mini_batch>
 
 set -euo pipefail
 set -x
@@ -15,46 +15,27 @@ source "$RZERO_VENV/bin/activate"
 
 SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 source "$SCRIPT_DIR/env_prelude.sh"
+source "$SCRIPT_DIR/grpo_stage.sh"
 export RZERO_TIMING_STAGE=challenger
 timing_record start 0
 
-SOLVER_MODEL=${1:?"solver_model_path required"}
-INIT_MODEL=${2:?"challenger_init_model_path required"}
+SOLVER_MODEL=${1:?"solver_model required"}
+INIT_MODEL=${2:?"challenger_init_model required"}
 EXP_NAME=${3:?"exp_name required"}
 LOG_DIR=${4:?"log_dir required"}
-CKPT_ROOT=${5:?"ckpt_root required"}
-MAX_STEPS=${6:-5}
-SAVE_FREQ=${7:-5}
-TRAIN_BATCH=${RZERO_CHAL_BATCH:-128}
-PPO_MINI_BATCH=${RZERO_CHAL_MINI_BATCH:-32}
+CKPT_DIR=${5:?"ckpt_root required"}/$EXP_NAME
+STEPS=${6:?"steps required"}
+TRAIN_BATCH=${7:?"batch required"}
+PPO_MINI_BATCH=${8:?"mini_batch required"}
 ROLLOUT_N=4
 
-# Secrets must come from the caller's env; trace is off across the check so the
-# values are never echoed. WANDB_API_KEY is optional iff WANDB_MODE=disabled.
-{ set +x; } 2>/dev/null
-: "${HF_TOKEN:?HF_TOKEN must be exported by the caller (export HF_TOKEN=hf_...)}"
-if [[ "${WANDB_MODE:-}" != "disabled" && "${WANDB_MODE:-}" != "offline" ]]; then
-    : "${WANDB_API_KEY:?WANDB_API_KEY must be exported by the caller (or set WANDB_MODE=disabled)}"
-fi
-set -x
-export VLLM_USE_DEEP_GEMM=0
-export VLLM_SKIP_DEEP_GEMM_WARMUP=1
-export VLLM_DISABLE_COMPILE_CACHE=1
-export HYDRA_FULL_ERROR=1
-export RZERO_NUM_SERVERS=${RZERO_NUM_SERVERS:-2}
-export RZERO_BASE_PORT=${RZERO_BASE_PORT:-18000}
-export RZERO_TEMP_DIR="$LOG_DIR/_reward_tmp"
-# Debug overrides: RZERO_CHALLENGER_MEM_UTIL sets rollout.gpu_memory_utilization;
-# RZERO_EXTRA_HYDRA is newline-separated extra hydra overrides (one per line)
-# appended to the trainer command.
-RZERO_CHALLENGER_MEM_UTIL=${RZERO_CHALLENGER_MEM_UTIL:-0.55}
-RZERO_EXTRA_HYDRA=${RZERO_EXTRA_HYDRA:-}
-mkdir -p "$LOG_DIR" "$CKPT_ROOT" "$RZERO_TEMP_DIR"
-
+# Read by reward/challenger_reward.py, which runs inside the trainer.
+export RZERO_SOLVER_MODEL="$SOLVER_MODEL" RZERO_LOG_DIR="$LOG_DIR" RZERO_TEMP_DIR="$LOG_DIR/_reward_tmp"
+export RQUEST_JUDGE_MODEL=${RQUEST_JUDGE_MODEL:-Qwen/Qwen3-4B-Base}
+mkdir -p "$RZERO_TEMP_DIR"
 # Novelty references and rewards are computed over one step's rollouts as a single batch.
-NUM_ROLLOUTS=$((TRAIN_BATCH * ROLLOUT_N))
-export RZERO_CHUNK_EXPECT=$NUM_ROLLOUTS
-export VERL_REWARD_WORKER_MAX_CONCURRENCY=$((NUM_ROLLOUTS + 64))
+export RZERO_CHUNK_EXPECT=$((TRAIN_BATCH * ROLLOUT_N))
+export VERL_REWARD_WORKER_MAX_CONCURRENCY=$((RZERO_CHUNK_EXPECT + 64))
 
 cleanup() {
     bash "$SCRIPT_DIR/vllm_service/stop.sh" "$LOG_DIR" || true
@@ -64,139 +45,24 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# --- 1. Reward GPUs ----------------------------------------------------------
-# reward/challenger_reward.py loads and unloads the solver, the verifier and the
-# novelty judge on these GPUs in turn, on every training step.
-export RZERO_REWARD_GPUS=${RZERO_REWARD_GPUS:-2 3}
-export RZERO_LOG_DIR="$LOG_DIR"
-export RZERO_SOLVER_MODEL="$SOLVER_MODEL"
-export RQUEST_JUDGE_MODEL=${RQUEST_JUDGE_MODEL:-Qwen/Qwen3-4B-Base}
+# Every row is the same prompt; one more batch than the steps need.
+PROMPTS_PARQUET="$LOG_DIR/challenger_prompts.parquet"
+python "$SCRIPT_DIR/data/build_dummy.py" --out_path "$PROMPTS_PARQUET" --n $((TRAIN_BATCH * (STEPS + 1)))
 
-# --- 2. Build dummy training parquet ----------------------------------------
-# Force-rebuild: a stale parquet from an older recipe version would silently
-# re-use its schema / row count.
-DUMMY_PARQUET="$SCRIPT_DIR/data/dummy_train.parquet"
-rm -f "$DUMMY_PARQUET"
-python "$SCRIPT_DIR/data/build_dummy.py" --out_path "$DUMMY_PARQUET" --n $((TRAIN_BATCH * (MAX_STEPS + 1)))
-
-# --- 3. GRPO trainer (FSDP) ------------------------------------------------
-TRAIN_GPUS=${RZERO_CHAL_TRAIN_GPUS:-"0,1"}
-NUM_GPUS=$(echo "$TRAIN_GPUS" | tr ',' '\n' | grep -c .)
-NUM_NODES=1
-
-CKPT_DIR="$CKPT_ROOT/$EXP_NAME"
-mkdir -p "$CKPT_DIR"
-
-TRAINER_T0=$SECONDS
-PYTHONUNBUFFERED=1 PYTHONFAULTHANDLER=1 CUDA_VISIBLE_DEVICES=$TRAIN_GPUS python3 -u -m verl.trainer.main_ppo \
-    actor_rollout_ref.rollout.checkpoint_engine.update_weights_bucket_megabytes=2560 \
-    algorithm.adv_estimator=grpo \
-    algorithm.norm_adv_by_std_in_grpo=True \
-    algorithm.use_kl_in_reward=False \
-    algorithm.kl_ctrl.kl_coef=0.001 \
-    reward.reward_manager.source=importlib \
-    reward.reward_manager.name=RZeroBatchManager \
-    reward.reward_manager.module.path="file://$SCRIPT_DIR/reward/rzero_batch_manager.py" \
-    reward.reward_manager.module.name=RZeroBatchManager \
-    reward.num_workers=1 \
+grpo_train "$RZERO_CHAL_TRAIN_GPUS" "$LOG_DIR" "$EXP_NAME" "$CKPT_DIR" "$STEPS" \
     reward.custom_reward_function.path="$SCRIPT_DIR/reward/challenger_reward.py" \
-    reward.custom_reward_function.name=compute_score \
     data.shuffle=False \
-    data.train_files="$DUMMY_PARQUET" \
-    data.val_files="[$DUMMY_PARQUET]" \
+    data.train_files="$PROMPTS_PARQUET" \
+    data.val_files="[$PROMPTS_PARQUET]" \
     data.train_batch_size=$TRAIN_BATCH \
     data.max_prompt_length=2048 \
-    data.max_response_length=4096 \
-    data.filter_overlong_prompts=True \
-    data.truncation='error' \
     actor_rollout_ref.model.path="$INIT_MODEL" \
-    actor_rollout_ref.model.use_fused_kernels=False \
-    actor_rollout_ref.model.use_remove_padding=${RZERO_USE_RMPAD:-True} \
-    actor_rollout_ref.actor.ulysses_sequence_parallel_size=${RZERO_ULYSSES_SP:-2} \
-    actor_rollout_ref.actor.strategy="fsdp2" \
-    actor_rollout_ref.actor.fsdp_config.fsdp_size=-1 \
-    actor_rollout_ref.actor.fsdp_config.param_offload=${RZERO_ACTOR_PARAM_OFFLOAD:-False} \
-    actor_rollout_ref.actor.fsdp_config.optimizer_offload=${RZERO_ACTOR_OPT_OFFLOAD:-False} \
-    actor_rollout_ref.actor.fsdp_config.forward_prefetch=True \
-    actor_rollout_ref.actor.optim.lr=1e-6 \
-    actor_rollout_ref.actor.optim.weight_decay=0.0 \
-    actor_rollout_ref.actor.optim.lr_scheduler_type=constant \
-    actor_rollout_ref.actor.optim.lr_warmup_steps=0 \
     actor_rollout_ref.actor.ppo_mini_batch_size=$PPO_MINI_BATCH \
-    actor_rollout_ref.actor.use_dynamic_bsz=True \
-    actor_rollout_ref.ref.log_prob_use_dynamic_bsz=True \
-    actor_rollout_ref.rollout.log_prob_use_dynamic_bsz=True \
     actor_rollout_ref.actor.ppo_max_token_len_per_gpu=10240 \
     actor_rollout_ref.ref.log_prob_max_token_len_per_gpu=10240 \
     actor_rollout_ref.rollout.log_prob_max_token_len_per_gpu=10240 \
-    actor_rollout_ref.actor.use_kl_loss=True \
-    actor_rollout_ref.actor.kl_loss_coef=0.01 \
-    actor_rollout_ref.actor.kl_loss_type=low_var_kl+ \
-    actor_rollout_ref.actor.clip_ratio_low=0.20 \
-    actor_rollout_ref.actor.clip_ratio_high=0.28 \
-    actor_rollout_ref.actor.entropy_coeff=0.0 \
-    actor_rollout_ref.actor.policy_loss.loss_mode=vanilla \
-    actor_rollout_ref.model.enable_gradient_checkpointing=True \
-    actor_rollout_ref.model.enable_activation_offload=False \
-    actor_rollout_ref.ref.fsdp_config.param_offload=${RZERO_REF_PARAM_OFFLOAD:-False} \
-    actor_rollout_ref.rollout.name=vllm \
-    actor_rollout_ref.rollout.enforce_eager=False \
-    actor_rollout_ref.rollout.free_cache_engine=${RZERO_FREE_CACHE:-False} \
-    actor_rollout_ref.rollout.gpu_memory_utilization=$RZERO_CHALLENGER_MEM_UTIL \
-    actor_rollout_ref.rollout.tensor_model_parallel_size=1 \
     actor_rollout_ref.rollout.n=$ROLLOUT_N \
-    actor_rollout_ref.rollout.temperature=1.0 \
-    actor_rollout_ref.rollout.top_p=0.99 \
-    actor_rollout_ref.rollout.val_kwargs.n=1 \
-    actor_rollout_ref.rollout.val_kwargs.do_sample=False \
-    actor_rollout_ref.rollout.val_kwargs.temperature=0.0 \
-    actor_rollout_ref.rollout.val_kwargs.top_p=1.0 \
-    trainer.balance_batch=False \
-    trainer.val_before_train=False \
-    trainer.n_gpus_per_node=$NUM_GPUS \
-    trainer.nnodes=$NUM_NODES \
-    trainer.logger=['console','wandb'] \
-    trainer.project_name="R-Quest" \
-    trainer.experiment_name="$EXP_NAME" \
-    trainer.default_local_dir="$CKPT_DIR" \
-    trainer.save_freq=$SAVE_FREQ \
-    trainer.test_freq=-1 \
-    trainer.default_hdfs_dir=null \
-    trainer.resume_mode=disable \
-    trainer.total_training_steps=$MAX_STEPS \
-    trainer.rollout_data_dir="$LOG_DIR/rollouts_challenger" \
-    $RZERO_EXTRA_HYDRA \
-    2> >(tee "$LOG_DIR/trainer.stderr" >&2) \
-    | tee "$LOG_DIR/${EXP_NAME}.log"
+    trainer.rollout_data_dir="$LOG_DIR/rollouts_challenger"
 
-timing_record trainer $((SECONDS - TRAINER_T0))
-
-# --- 4. Convert FSDP ckpt -> HF ---------------------------------------------
-EXPORT_T0=$SECONDS
-LATEST=$(ls -1 "$CKPT_DIR" 2>/dev/null | grep '^global_step_[0-9]\+$' | sort -t_ -k3 -n | tail -1 || true)
-if [[ -z "$LATEST" ]]; then
-    echo "[challenger_train.sh] ERROR: no checkpoint in $CKPT_DIR" >&2
-    exit 1
-fi
-CKPT_ACTOR="$CKPT_DIR/$LATEST/actor"
-HF_DIR="$CKPT_DIR/$LATEST/actor/huggingface"
-if [[ -d "$CKPT_ACTOR" ]]; then
-    python -m verl.model_merger merge \
-        --backend fsdp \
-        --local_dir "$CKPT_ACTOR" \
-        --target_dir "$HF_DIR"
-    # run_rquest.sh skips a stage only once this exists: a crash mid-merge leaves
-    # some shards behind, which must not pass as a finished export.
-    touch "$HF_DIR/.export_complete"
-    # Only the HF export is used from here on: the next stages load it, and a rerun
-    # restarts an unfinished stage from its beginning. The model and optimizer shards
-    # take about 45 GB per stage.
-    find "$CKPT_DIR/$LATEST" -mindepth 1 -maxdepth 1 ! -name actor -exec rm -rf {} +
-    find "$CKPT_ACTOR" -mindepth 1 -maxdepth 1 ! -name huggingface -exec rm -rf {} +
-    echo "[challenger_train.sh] HF weights written to $HF_DIR"
-    timing_record export $((SECONDS - EXPORT_T0))
-    timing_record total "$SECONDS"
-else
-    echo "[challenger_train.sh] ERROR: no actor dir at $CKPT_ACTOR" >&2
-    exit 1
-fi
+export_hf "$CKPT_DIR" "$STEPS"
+timing_record total "$SECONDS"

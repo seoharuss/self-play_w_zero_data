@@ -6,4 +6,3 @@ outputs/
 checkpoints/
 wandb/
 *.log
-data/dummy_train*.parquet

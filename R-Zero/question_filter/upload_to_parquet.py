@@ -12,14 +12,13 @@ import argparse
 import glob
 import json
 import os
+import sys
 from typing import List
 
 import pandas as pd
 
-
-SOLVER_SYSTEM = (
-    "Please reason step by step, and put your final answer within \\boxed{}."
-)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from reward.prompts import solver_chat  # noqa: E402
 
 
 def main(args: argparse.Namespace) -> None:
@@ -48,10 +47,7 @@ def main(args: argparse.Namespace) -> None:
         parquet_rows.append(
             {
                 "data_source": args.data_source,
-                "prompt": [
-                    {"role": "system", "content": SOLVER_SYSTEM},
-                    {"role": "user", "content": r["question"]},
-                ],
+                "prompt": solver_chat(r["question"]),
                 "ability": "math",
                 "reward_model": {"ground_truth": r["answer"]},
                 "extra_info": {

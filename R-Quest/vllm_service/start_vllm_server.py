@@ -7,7 +7,7 @@ Ported from the official `vllm_service_init/start_vllm_server.py`, stripped to t
 servers and adapted to this directory layout. Majority voting happens afterwards in
 reward/challenger_reward.py, once this server has exited and released the GPU.
 
-Single GPU per server. Two servers run on GPU 2, 3 (ports RZERO_BASE_PORT+i).
+One GPU per server; vllm_service/start.sh starts one on each reward GPU.
 
 vLLM v1 multiprocessing requires the engine to be initialized under
 `if __name__ == "__main__":`, or child workers re-execute module-level code and
@@ -23,9 +23,8 @@ import threading
 from flask import Flask, jsonify, request
 from transformers import AutoTokenizer
 
-# Shared with question_filter/evaluate.py so the two cannot drift apart.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from reward.validity import VALIDITY_VOTES, VOTE_SAMPLING, gated_answers  # noqa: E402
+from reward.validity import gate_sampling, gated_answers  # noqa: E402
 
 
 # Flask runs threaded=True, but `vllm.LLM.generate()` is NOT thread-safe: two
@@ -82,46 +81,20 @@ def make_app(model, tokenizer, validity_params, sample_params):
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--port", type=str, default="5000")
+    parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--model_path", type=str, required=True)
-    # 0.7 leaves headroom for the compile workspace and v1 EngineCore memory
-    # growth under large batches (n=10 samples per prompt).
-    parser.add_argument(
-        "--gpu_mem_util",
-        type=float,
-        default=float(os.getenv("RZERO_REWARD_MEM_UTIL", "0.7")),
-    )
-    parser.add_argument("--n", type=int, default=10)
-    parser.add_argument("--max_tokens", type=int, default=4096)
     args = parser.parse_args()
 
     import vllm  # imported here so the v1 engine subprocess detection works.
 
     print(f"[init] Loading model from {args.model_path} on port {args.port} ...")
     tokenizer = AutoTokenizer.from_pretrained(args.model_path)
-    model = vllm.LLM(
-        model=args.model_path,
-        tokenizer=args.model_path,
-        gpu_memory_utilization=args.gpu_mem_util,
-    )
-    # Same sampling as ../R-Zero (its paper's top_p=0.99, no top_k), kept for the comparison.
-    # The R-Quest paper and official code use top_p=1.0, top_k=40 here; see the README.
-    sample_params = vllm.SamplingParams(
-        max_tokens=args.max_tokens,
-        temperature=1.0,
-        top_p=0.99,
-        stop_token_ids=[tokenizer.eos_token_id],
-        n=args.n,
-    )
-    validity_params = vllm.SamplingParams(
-        max_tokens=args.max_tokens,
-        stop_token_ids=[tokenizer.eos_token_id],
-        n=VALIDITY_VOTES,
-        **VOTE_SAMPLING,
-    )
+    # 0.7 leaves headroom for the compile workspace and v1 EngineCore memory
+    # growth under large batches (n=10 samples per prompt).
+    model = vllm.LLM(model=args.model_path, tokenizer=args.model_path, gpu_memory_utilization=0.7)
 
-    app = make_app(model, tokenizer, validity_params, sample_params)
-    app.run(host="127.0.0.1", port=int(args.port), threaded=True)
+    app = make_app(model, tokenizer, *gate_sampling(vllm, tokenizer, 10))
+    app.run(host="127.0.0.1", port=args.port, threaded=True)
     print("[main] server stopped")
 
 

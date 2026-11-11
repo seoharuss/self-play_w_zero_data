@@ -1,293 +1,125 @@
 #!/bin/bash
-# Cleanup of leftover ray cluster / verl trainer / vLLM workers between phases,
-# so the next `verl.trainer.main_ppo` starts a *fresh* ray cluster instead of
-# colliding with stale TCPStore endpoints and dashboard ports. Killing only
-# `ray::` workers is not enough: ray's head daemons (gcs_server, raylet,
-# dashboard_agent, ...) are what hold the ports the new cluster races for.
+# Kill what a stage left behind, so that the next `verl.trainer.main_ppo` starts a fresh ray
+# cluster instead of colliding with stale TCPStore endpoints and dashboard ports, and the
+# next model finds its GPU memory free. Killing only `ray::` workers is not enough: ray's
+# head daemons (gcs_server, raylet, dashboard_agent, ...) hold the ports the new cluster
+# races for.
 #
 # *** SCOPING ***
-# Never use a global `pkill -KILL -f '<pattern>'` here — it matches any process
-# on the host, including other users' / other runs' vLLM workers. Kills are
-# restricted to PIDs holding a CUDA context on RZERO_GPUS (default 0,1,2,3) plus
-# their descendants and pattern-matching ancestors. PIDs on GPUs outside
-# RZERO_GPUS are *never* killed.
+# Never use a global `pkill -f '<pattern>'` or `ray stop --force` here: they match every such
+# process of this account on the host, other runs included. What is killed:
+#   - every process holding a CUDA context on a GPU in RZERO_GPUS (default 0,1,2,3), with
+#     its descendants and a parent that is a ray/vLLM/verl process. This takes ANY job of
+#     this account on those GPUs, so nothing else may run there; RZERO_KILL_EXCLUDE_RX
+#     spares the processes whose own or ancestors' command line matches it.
+#   - the ray daemons whose command line contains RAY_TMPDIR, this run's session path.
 #
-# Usage: bash cleanup_between_phases.sh [tag]
-#   tag: free-form string for log lines (e.g. "post-challenger", "solver-entry").
+# Usage: bash cleanup_between_phases.sh [tag]     (tag: free-form, for the log lines)
 set -u
 
-TAG=${1:-"cleanup"}
-echo "[$TAG] starting scoped cleanup"
+TAG=${1:-cleanup}
+RZERO_GPUS="${RZERO_GPUS:-0,1,2,3}"
+RAY_DIR=${RAY_TMPDIR:-/tmp/ray_rzero}
+echo "[$TAG] cleanup: GPUs $RZERO_GPUS, ray dir $RAY_DIR"
 
-# The verifier's API process holds no GPU context, so the GPU-scoped sweep below
-# would orphan it with the port still bound.
+# The verifier's API process holds no GPU context, so the sweep below would orphan it with
+# its port still bound.
 bash "$(dirname -- "${BASH_SOURCE[0]}")/verifier_service/stop.sh" || true
 
-# --- 0. Define the GPU scope we are allowed to touch ----------------------
-# Default mirrors the recipe: challenger uses 0,1 (trainer) + 2,3 (reward vLLM
-# servers), solver uses 0-3, so 0-3 covers every phase.
-RZERO_GPUS="${RZERO_GPUS:-0,1,2,3}"
-echo "[$TAG] scope: GPUs $RZERO_GPUS"
-
-# Seed set: PIDs currently holding a CUDA context on RZERO_GPUS, per nvidia-smi.
-# Expanded with descendants and ancestors below.
-collect_seed_pids() {
-    local seed=()
-    local mine="$$"  # never list our own shell as a target
-    declare -A UUID2IDX
+# PIDs holding a CUDA context on RZERO_GPUS, per nvidia-smi.
+gpu_pids() {
+    local idx uuid pid
+    declare -A in_scope
     while IFS=',' read -r idx uuid; do
-        idx="${idx// /}"; uuid="${uuid// /}"
-        [[ -z "$idx" ]] && continue
-        UUID2IDX["$uuid"]="$idx"
+        [[ ",$RZERO_GPUS," == *",${idx// /},"* ]] && in_scope["${uuid// /}"]=1
     done < <(nvidia-smi --query-gpu=index,uuid --format=csv,noheader 2>/dev/null)
-
-    seed=()
     while IFS=',' read -r pid uuid; do
-        pid="${pid// /}"; uuid="${uuid// /}"
-        [[ -z "$pid" ]] && continue
-        [[ "$pid" == "$mine" ]] && continue
-        local idx="${UUID2IDX[$uuid]:-}"
-        [[ -z "$idx" ]] && continue
-        if [[ ",$RZERO_GPUS," == *",$idx,"* ]]; then
-            seed+=("$pid")
-        fi
+        [[ -n "${in_scope[${uuid// /}]:-}" ]] && echo "${pid// /}"
     done < <(nvidia-smi --query-compute-apps=pid,gpu_uuid --format=csv,noheader 2>/dev/null)
-
-    printf '%s\n' "${seed[@]}" | sort -u
+    return 0
 }
 
-# Expand a seed PID set with the descendants of those PIDs, iterating `pgrep -P`
-# to a fixed point.
-expand_descendants() {
-    local input
-    input=$(cat)
-    local frontier="$input"
-    local seen="$input"
+# The given pid and its ancestors, nearest first, up to 8 levels and never init.
+lineage() {
+    local cur=$1
+    for _ in 1 2 3 4 5 6 7 8; do
+        [[ -z "$cur" || "$cur" == "0" || "$cur" == "1" ]] && break
+        echo "$cur"
+        cur=$(ps -o ppid= -p "$cur" 2>/dev/null | tr -d ' ')
+    done
+}
+
+# stdin: pids. stdout: those pids and all their descendants.
+with_descendants() {
+    local frontier pid
+    frontier=$(cat)
     while [[ -n "$frontier" ]]; do
-        local next=""
-        for pid in $frontier; do
-            local kids
-            kids=$(pgrep -P "$pid" 2>/dev/null || true)
-            for k in $kids; do
-                if ! grep -qx "$k" <<< "$seen"; then
-                    seen=$(printf '%s\n%s' "$seen" "$k")
-                    next=$(printf '%s\n%s' "$next" "$k")
+        echo "$frontier"
+        frontier=$(for pid in $frontier; do pgrep -P "$pid" 2>/dev/null; done)
+    done
+}
+
+# The parent of a VLLM::EngineCore (e.g. python -m verl.trainer.main_ppo) is CPU-only and
+# never appears in nvidia-smi. A parent is added only if its command line matches, so an
+# unrelated daemon or the caller's shell is never swept up.
+PARENT_RX='ray::|VLLM::EngineCore|start_vllm_server\.py|verl\.trainer\.main_ppo|verl\.model_merger|gcs_server|raylet|dashboard_agent\.py|log_monitor\.py|monitor\.py.*--logs-dir|default_worker\.py|multiprocessing\.resource_tracker'
+with_matching_parents() {
+    local pid parent
+    while read -r pid; do
+        echo "$pid"
+        parent=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+        [[ -n "$parent" && "$parent" != "0" && "$parent" != "1" ]] \
+            && ps -o args= -p "$parent" 2>/dev/null | grep -Eq "$PARENT_RX" && echo "$parent"
+    done
+    return 0
+}
+
+# stdin: pids. stdout: those not spared by RZERO_KILL_EXCLUDE_RX.
+without_excluded() {
+    local pid anc
+    while read -r pid; do
+        if [[ -n "${RZERO_KILL_EXCLUDE_RX:-}" ]]; then
+            for anc in $(lineage "$pid"); do
+                if ps -o args= -p "$anc" 2>/dev/null | grep -Eq "$RZERO_KILL_EXCLUDE_RX"; then
+                    echo "[$TAG] sparing pid $pid (RZERO_KILL_EXCLUDE_RX)" >&2
+                    continue 2
                 fi
             done
-        done
-        frontier=$(echo -n "$next" | sed '/^$/d')
+        fi
+        echo "$pid"
     done
-    echo "$seen" | sed '/^$/d' | sort -u
 }
 
-# Ancestors are only ever added when their cmdline matches one of these, so an
-# unrelated daemon can never be swept up by the PPID walk.
-PATTERNS_RX='ray::|VLLM::EngineCore|start_vllm_server\.py|verl\.trainer\.main_ppo|verl\.model_merger|gcs_server|raylet|dashboard_agent\.py|log_monitor\.py|monitor\.py.*--logs-dir|default_worker\.py|multiprocessing\.resource_tracker'
+# Never this shell or the scripts that called it: their command lines may mention RAY_TMPDIR.
+SELF=$(lineage $$)
+KILL=$( { gpu_pids | with_descendants | with_matching_parents | without_excluded; pgrep -f "$RAY_DIR" 2>/dev/null; } \
+    | sort -un | grep -vxFf <(echo "$SELF") )
 
-# One PPID hop, gated by PATTERNS_RX: the parent of a VLLM::EngineCore (e.g.
-# python -m verl.trainer.main_ppo) is CPU-only and never appears in nvidia-smi.
-add_matching_ancestors() {
-    local input
-    input=$(cat)
-    local out="$input"
-    for pid in $input; do
-        local parent
-        parent=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
-        [[ -z "$parent" || "$parent" == "1" || "$parent" == "0" ]] && continue
-        local pcmd
-        pcmd=$(ps -o args= -p "$parent" 2>/dev/null)
-        if [[ -n "$pcmd" ]] && echo "$pcmd" | grep -Eq "$PATTERNS_RX"; then
-            if ! grep -qx "$parent" <<< "$out"; then
-                out=$(printf '%s\n%s' "$out" "$parent")
-            fi
-        fi
+if [[ -n "$KILL" ]]; then
+    echo "[$TAG] killing $(echo "$KILL" | wc -l) processes:"
+    for pid in $KILL; do
+        # pid and name only: a full command line could carry a token.
+        echo "[$TAG]   pid=$pid comm=$(ps -o comm= -p "$pid" 2>/dev/null)"
     done
-    echo "$out" | sed '/^$/d' | sort -u
-}
-
-# Compose the final kill set.
-SEED=$(collect_seed_pids)
-if [[ -z "$SEED" ]]; then
-    echo "[$TAG] no GPU-holding PIDs on RZERO_GPUS=$RZERO_GPUS"
-fi
-
-# Pattern-matching PIDs catch e.g. a verl.trainer.main_ppo whose vLLM child was
-# already killed, so it holds no GPU context of its own.
-PATTERN_PIDS=$(pgrep -f "$PATTERNS_RX" 2>/dev/null | sort -u || true)
-
-# Keep only PIDs whose ancestor chain intersects SEED; without that test we
-# would match unrelated vLLM processes on out-of-scope GPUs.
-keep_in_scope() {
-    local input
-    input=$(cat)
-    local kept=""
-    local seeds_set
-    seeds_set=$(echo "$SEED")
-    for pid in $input; do
-        local cur="$pid"
-        local accepted=0
-        for _ in 1 2 3 4 5 6; do
-            [[ -z "$cur" || "$cur" == "1" || "$cur" == "0" ]] && break
-            if grep -qx "$cur" <<< "$seeds_set"; then
-                accepted=1; break
-            fi
-            cur=$(ps -o ppid= -p "$cur" 2>/dev/null | tr -d ' ')
-        done
-        if [[ $accepted -eq 1 ]]; then
-            kept=$(printf '%s\n%s' "$kept" "$pid")
-        fi
-    done
-    echo "$kept" | sed '/^$/d' | sort -u
-}
-
-PATTERN_IN_SCOPE=""
-if [[ -n "$PATTERN_PIDS" && -n "$SEED" ]]; then
-    PATTERN_IN_SCOPE=$(echo "$PATTERN_PIDS" | keep_in_scope)
-fi
-
-INITIAL=$(printf '%s\n%s' "$SEED" "$PATTERN_IN_SCOPE" | sed '/^$/d' | sort -u)
-if [[ -z "$INITIAL" ]]; then
-    KILL_SET=""
-else
-    KILL_SET=$(echo "$INITIAL" | expand_descendants | add_matching_ancestors)
-fi
-
-# Set RZERO_KILL_EXCLUDE_RX when co-running another experiment on this node:
-# nvidia-smi can transiently mis-attribute a foreign pid to our GPU set, and
-# sweeping it kills that run's vLLM engine. Engine procs carry no project name
-# in argv, hence the ancestor walk.
-if [[ -n "${RZERO_KILL_EXCLUDE_RX:-}" && -n "$KILL_SET" ]]; then
-    GUARDED=""
-    for pid in $KILL_SET; do
-        gcur="$pid"; gskip=0
-        for _ in 1 2 3 4 5 6; do
-            [[ -z "$gcur" || "$gcur" == "1" || "$gcur" == "0" ]] && break
-            if ps -o args= -p "$gcur" 2>/dev/null | grep -Eq "$RZERO_KILL_EXCLUDE_RX"; then
-                gskip=1; break
-            fi
-            gcur=$(ps -o ppid= -p "$gcur" 2>/dev/null | tr -d ' ')
-        done
-        if [[ $gskip -eq 1 ]]; then
-            echo "[$TAG] EXCLUDE: skipping pid=$pid (matches RZERO_KILL_EXCLUDE_RX ancestry)"
-        else
-            GUARDED=$(printf '%s\n%s' "$GUARDED" "$pid")
-        fi
-    done
-    KILL_SET=$(echo "$GUARDED" | sed '/^$/d' | sort -u)
-fi
-
-# Hard-exclude our own shell + its ancestors (just in case).
-SELF_CHAIN="$$"
-cur="$$"
-for _ in 1 2 3 4 5 6 7 8; do
-    cur=$(ps -o ppid= -p "$cur" 2>/dev/null | tr -d ' ')
-    [[ -z "$cur" || "$cur" == "1" || "$cur" == "0" ]] && break
-    SELF_CHAIN=$(printf '%s\n%s' "$SELF_CHAIN" "$cur")
-done
-
-FINAL_KILL=""
-for pid in $KILL_SET; do
-    if grep -qx "$pid" <<< "$SELF_CHAIN"; then
-        echo "[$TAG] skip self-chain pid $pid"
-        continue
-    fi
-    FINAL_KILL=$(printf '%s\n%s' "$FINAL_KILL" "$pid")
-done
-FINAL_KILL=$(echo "$FINAL_KILL" | sed '/^$/d' | sort -u)
-
-# --- 1. Shut down *our* ray daemons (scoped by RAY_TMPDIR session path) ----
-# Never `ray stop --force` here: it matches ray component process names for the
-# whole user account regardless of temp dir, killing an unrelated concurrent
-# run's raylet mid-training. Ray daemons embed their session path in argv, so
-# matching on RAY_TMPDIR hits exactly this run's cluster.
-RAY_PAT=${RAY_TMPDIR:-/tmp/ray_rzero}
-# A bare pkill -f would also match our own ancestor shells whose command line
-# mentions $RAY_TMPDIR, killing the caller mid-run — hence the self/ancestor skip.
-RAY_PIDS=$(pgrep -f "$RAY_PAT" 2>/dev/null || true)
-if [[ -n "$RAY_PIDS" ]]; then
-    SELF_ANCESTORS="$$"; acur="$$"
-    for _ in 1 2 3 4 5 6 7 8; do
-        acur=$(ps -o ppid= -p "$acur" 2>/dev/null | tr -d ' ')
-        [[ -z "$acur" || "$acur" == "0" || "$acur" == "1" ]] && break
-        SELF_ANCESTORS="$SELF_ANCESTORS $acur"
-    done
-    KILLED_ANY=0
-    for rp in $RAY_PIDS; do
-        skip=0
-        for a in $SELF_ANCESTORS; do [[ "$rp" == "$a" ]] && { skip=1; break; }; done
-        [[ $skip -eq 1 ]] && { echo "[$TAG] skipping ray-pattern pid $rp (self/ancestor)"; continue; }
-        kill -TERM "$rp" 2>/dev/null || true; KILLED_ANY=1
-    done
-    if [[ $KILLED_ANY -eq 1 ]]; then
-        sleep 3
-        for rp in $RAY_PIDS; do
-            skip=0
-            for a in $SELF_ANCESTORS; do [[ "$rp" == "$a" ]] && { skip=1; break; }; done
-            [[ $skip -eq 0 ]] && kill -KILL "$rp" 2>/dev/null || true
-        done
-        echo "[$TAG] killed ray daemons referencing $RAY_PAT (self/ancestors excluded)"
-    fi
-else
-    echo "[$TAG] no ray daemons referencing $RAY_PAT"
-fi
-
-# --- 2. Kill the scoped PID set, SIGTERM then SIGKILL ---------------------
-if [[ -n "$FINAL_KILL" ]]; then
-    echo "[$TAG] kill set ($(echo "$FINAL_KILL" | wc -l) pids):"
-    # Print pid + basename only (no full cmdline -> never leaks tokens).
-    for pid in $FINAL_KILL; do
-        bn=$(ps -o comm= -p "$pid" 2>/dev/null | tr -d ' ' || echo '?')
-        echo "[$TAG]   pid=$pid comm=$bn"
-    done
-    for pid in $FINAL_KILL; do
-        kill -TERM "$pid" 2>/dev/null || true
-    done
+    kill -TERM $KILL 2>/dev/null
     sleep 3
-    for pid in $FINAL_KILL; do
-        if kill -0 "$pid" 2>/dev/null; then
-            kill -KILL "$pid" 2>/dev/null || true
-        fi
-    done
+    kill -KILL $KILL 2>/dev/null
 else
-    echo "[$TAG] kill set is empty (no in-scope ray/vllm/verl processes)"
+    echo "[$TAG] nothing to kill"
 fi
 
-# --- 3. Unset stale torch distributed env vars ----------------------------
-# verl re-derives MASTER_ADDR/PORT per cluster, but values inherited from the
-# parent shell would reach the next ray.init's runtime env and confuse rendezvous.
-for v in MASTER_ADDR MASTER_PORT RANK LOCAL_RANK WORLD_SIZE \
-         TORCHELASTIC_USE_AGENT_STORE RAY_ADDRESS; do
-    if [[ -n "${!v:-}" ]]; then
-        echo "[$TAG] unsetting $v (was: ${!v})"
-        unset "$v"
-    fi
-done
-
-# --- 4. Wipe ray session dirs (these hold AF_UNIX sockets + locks) -------
-# RAY_TMPDIR (set by env_prelude.sh) is our own session dir, never another run's.
-RAY_DIR=${RAY_TMPDIR:-/tmp/ray_rzero}
+# The session dirs hold the old cluster's AF_UNIX sockets and locks.
 if [[ -d "$RAY_DIR" ]]; then
-    find "$RAY_DIR" -mindepth 1 -maxdepth 1 -name 'session_*' -exec rm -rf {} + 2>/dev/null || true
-    rm -f "$RAY_DIR/ray_current_cluster" 2>/dev/null || true
-    echo "[$TAG] cleaned $RAY_DIR/session_*"
+    find "$RAY_DIR" -mindepth 1 -maxdepth 1 -name 'session_*' -exec rm -rf {} + 2>/dev/null
+    rm -f "$RAY_DIR/ray_current_cluster"
 fi
 
-# --- 5. Sleep so the kernel releases TIME_WAIT sockets + GPU memory ------
-# 30s covers slow ray head daemons releasing bound TCP ports and vLLM
-# EngineCore subprocesses letting go of their ephemeral IPC ports.
-sleep 30
+# Let the kernel release TIME_WAIT sockets and GPU memory: ray's head daemons and vLLM's
+# engines are slow to let go of their ports.
+sleep "${RZERO_CLEANUP_SETTLE_SECS:-30}"
 
-# --- 6. Observability dump: surface any survivor processes -----------------
-# Re-run the seed collection rather than a global pgrep: in-scope only, and it
-# also catches GPU-context holders that appeared since step 2.
-NEW_SEED=$(collect_seed_pids)
-if [[ -n "$NEW_SEED" ]]; then
-    echo "[$TAG] WARNING: survivor GPU-context holders on RZERO_GPUS:"
-    for pid in $NEW_SEED; do
-        bn=$(ps -o comm= -p "$pid" 2>/dev/null | tr -d ' ' || echo '?')
-        echo "[$TAG]   pid=$pid comm=$bn"
-    done
-else
-    echo "[$TAG] no survivor GPU-context holders on RZERO_GPUS"
+SURVIVORS=$(gpu_pids)
+if [[ -n "$SURVIVORS" ]]; then
+    echo "[$TAG] WARNING: still holding a GPU in RZERO_GPUS: $(echo $SURVIVORS)"
 fi
 echo "[$TAG] cleanup done"

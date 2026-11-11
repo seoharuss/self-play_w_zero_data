@@ -159,7 +159,7 @@ def shard_by_candidate(tasks: List[Dict[str, Any]], shard_count: int) -> List[Li
 
 
 def run_judge(
-    tasks: List[Dict[str, Any]], model: str, gpu_ids: List[str], work_dir: str, log_dir: str, base_port: int
+    tasks: List[Dict[str, Any]], model: str, gpu_ids: List[str], work_dir: str, log_dir: str
 ) -> Dict[str, str | None]:
     """One judge process per GPU. Returns {cache_key: label}; fails if any worker does."""
     worker = os.path.join(os.path.dirname(os.path.abspath(__file__)), "judge_worker.py")
@@ -171,9 +171,7 @@ def run_judge(
             with open(in_path, "w", encoding="utf-8") as fh:
                 for task in shard:
                     fh.write(json.dumps(task, ensure_ascii=False) + "\n")
-            # Distinct ports: each vLLM engine opens a torch.distributed master port.
-            port = str(base_port + 200 + i)
-            env = {**os.environ, "CUDA_VISIBLE_DEVICES": gpu,"VLLM_DP_MASTER_PORT": port, "MASTER_PORT": port}
+            env = {**os.environ, "CUDA_VISIBLE_DEVICES": gpu}
             log = open(os.path.join(log_dir, f"judge_{i}.log"), "w")
             logs.append(log)
             procs.append(

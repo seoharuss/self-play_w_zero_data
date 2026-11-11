@@ -16,7 +16,6 @@ def _run(out_dir, model, extra_env=None):
         "RZERO_VENV": sys.prefix,
         "RZERO_CACHE_ROOT": os.path.join(str(out_dir), "_cache"),
         "RAY_TMPDIR": os.path.join(str(out_dir), "_ray"),
-        "DATA_DIR": os.path.join(RECIPE, "benchmarks", "data"),
         **(extra_env or {}),
     }
     return subprocess.run(["bash", SCRIPT, model, str(out_dir)], env=env, capture_output=True, text=True, timeout=120)

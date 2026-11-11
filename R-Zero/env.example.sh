@@ -8,7 +8,4 @@ export OUT_ROOT=${OUT_ROOT:-$RZERO_HOME/outputs}
 export CKPT_ROOT=${CKPT_ROOT:-$RZERO_HOME/checkpoints}
 export WANDB_DIR=${WANDB_DIR:-$OUT_ROOT}
 
-# $RZERO_ENV_FILE holds:
-#   HF_TOKEN=hf_...      # scripts require a non-empty value. It is never sent while
-#                        # HF_HUB_OFFLINE=1, so a placeholder works for public models.
-#   WANDB_MODE=offline   # or WANDB_API_KEY=...
+# $RZERO_ENV_FILE holds WANDB_MODE=offline, or WANDB_API_KEY=... to log online.

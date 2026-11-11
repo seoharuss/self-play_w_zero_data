@@ -18,15 +18,23 @@ assumed (tested on 4x B200).
 ## Run
 
 ```bash
-bash launchers/launch_rzero_4b.sh              # also: launch_rzero_8b.sh, launch_rzero_llama3b.sh
-SMOKE=1 bash launchers/launch_rzero_4b.sh      # tiny end-to-end check, about 15 minutes
+bash launchers/launch_rzero_4b.sh              # also: launch_rzero_8b.sh (not run on this code yet)
+SMOKE=1 bash launchers/launch_rzero_4b.sh      # tiny end-to-end check, about 18 minutes
 ```
+
+`SMOKE=1` runs 1 iteration with 1 Challenger step on 32 prompts, 400 questions and 1 Solver step
+on 8 prompts. `RZERO_SMOKE_{NITER,CHAL_STEPS,CHAL_BATCH,NUM_Q,SOLVER_STEPS,SOLVER_BATCH,SOLVER_MINI_BATCH}`
+change those numbers; a full run takes no such knobs. `RZERO_EXTRA_HYDRA` appends Hydra overrides,
+one per line, to both trainers.
 
 Each stage keeps only its HF export, 7.6 GB on the 4B model, and deletes its model and optimizer
 shards after exporting. 10 iterations need about 155 GB in `CKPT_ROOT`, plus about 53 GB while a stage
 is saving and exporting. Use a new `CKPT_ROOT` after changing hyperparameters, since exports are reused without comparing
 settings. Rerunning skips exported stages and restarts an unfinished stage from its
 beginning.
+
+Between stages `cleanup_between_phases.sh` kills every process of this account that holds one of
+the 4 GPUs, so nothing else may run on them. The GPU layout is set in `env_prelude.sh`.
 
 ## Pipeline and GPU use
 

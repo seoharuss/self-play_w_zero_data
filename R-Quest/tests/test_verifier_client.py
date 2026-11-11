@@ -1,5 +1,4 @@
 """Client behavior against a fake OpenAI endpoint: tool loop, early exit, memo, outage."""
-import asyncio
 import json
 import os
 import sys

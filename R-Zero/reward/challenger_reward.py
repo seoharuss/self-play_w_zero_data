@@ -32,7 +32,6 @@ import os
 import random
 import subprocess
 import sys
-import tempfile
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -50,19 +49,9 @@ from answer_equiv import cluster_majority_batch, parse_challenger_output  # noqa
 from rzero_timing import timed  # noqa: E402
 
 
-NUM_SERVERS = int(os.getenv("RZERO_NUM_SERVERS", "2"))
-BASE_PORT = int(os.getenv("RZERO_BASE_PORT", "5000"))
-# JSON handoff files exchanged with the Flask vLLM servers; the training scripts
-# point RZERO_TEMP_DIR at the run's log dir.
-TEMP_DIR = os.getenv(
-    "RZERO_TEMP_DIR",
-    os.path.join(tempfile.gettempdir(), "rzero_reward_tmp"),
-)
-os.makedirs(TEMP_DIR, exist_ok=True)
 os.environ["NO_PROXY"] = "0.0.0.0,127.0.0.1"
 
-BLEU_TAU = float(os.getenv("RZERO_BLEU_TAU", "0.5"))
-HTTP_TIMEOUT = float(os.getenv("RZERO_HTTP_TIMEOUT", "3600"))
+BLEU_TAU = 0.5
 
 
 # ---------------------------------------------------------------------------
@@ -74,17 +63,18 @@ def _split_list(lst: List, n: int) -> List[List]:
 
 
 def _tmpfile(prefix: str) -> str:
+    # JSON handoff files exchanged with the Flask vLLM servers, in the run's log dir.
     ts = int(time.time() * 1000)
     rnd = random.randint(0, 99999)
-    return os.path.join(TEMP_DIR, f"{prefix}_{ts}_{rnd}.json")
+    return os.path.join(os.environ["RZERO_TEMP_DIR"], f"{prefix}_{ts}_{rnd}.json")
 
 
 def _fetch(index: int, path: str) -> None:
-    port = BASE_PORT + index
+    port = int(os.environ["RZERO_BASE_PORT"]) + index
     resp = requests.get(
         f"http://127.0.0.1:{port}/hello",
         params={"name": path},
-        timeout=HTTP_TIMEOUT,
+        timeout=float(os.environ["RZERO_HTTP_TIMEOUT"]),
     )
     resp.raise_for_status()
 
@@ -126,16 +116,17 @@ def majority_votes(questions: List[str], boxed_lists: List[List[str]]) -> List[T
 
 
 def _query_servers(items: List[Dict]) -> List[Dict]:
-    """Shard across NUM_SERVERS Flask vLLM servers; return results in order,
+    """Shard across the Flask vLLM servers, one per reward GPU; return results in order,
     each {question, answer, results}."""
     t0 = time.time()
-    shards = _split_list(items, NUM_SERVERS)
-    paths = [_tmpfile(f"chal_{i}") for i in range(NUM_SERVERS)]
+    n_servers = len(os.environ["RZERO_REWARD_GPUS"].split())
+    shards = _split_list(items, n_servers)
+    paths = [_tmpfile(f"chal_{i}") for i in range(n_servers)]
     for path, shard in zip(paths, shards):
         with open(path, "w") as fh:
             json.dump(shard, fh)
-    with ThreadPoolExecutor(max_workers=NUM_SERVERS) as pool:
-        futures = [pool.submit(_fetch, i, paths[i]) for i in range(NUM_SERVERS)]
+    with ThreadPoolExecutor(max_workers=n_servers) as pool:
+        futures = [pool.submit(_fetch, i, paths[i]) for i in range(n_servers)]
         for f in as_completed(futures):
             f.result()
     out: List[Dict] = []

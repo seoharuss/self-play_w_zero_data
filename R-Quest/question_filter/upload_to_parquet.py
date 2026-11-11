@@ -22,8 +22,9 @@ from typing import Dict, List
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from reward.prompts import solver_chat  # noqa: E402
 from reward.solver_reward import SELF_PLAY, TERRA  # noqa: E402
-from reward.validity import INVALID_TARGET, math_chat, validity_chat  # noqa: E402
+from reward.validity import INVALID_TARGET, validity_chat  # noqa: E402
 
 TERRA_REPO = "jinyuan222/R-Quest-Validity-RL"
 TERRA_REVISION = "c3b930792b51d60a208a6db7d4e60051ae5b24aa"
@@ -97,7 +98,7 @@ def build_mixed_rows(
     rng = random.Random(seed)
     selected = rng.sample(terra_rows, count)
     mixed = [
-        _row(data_source, math_chat(r["question"]), r["answer"], r["question"], float(r["score"]), save_name, SELF_PLAY)
+        _row(data_source, solver_chat(r["question"]), r["answer"], r["question"], float(r["score"]), save_name, SELF_PLAY)
         for r in filtered
     ] + [
         _row(data_source, validity_chat(r["question"]), r["validity_rl_target"], r["question"], None, save_name, TERRA)

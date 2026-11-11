@@ -22,11 +22,10 @@ def test_generation_and_reward_share_one_check():
     assert "parse_challenger_output(response)" in src and "findall" not in src
 
 
-def test_prompts_use_the_official_dash():
-    root = os.path.join(os.path.dirname(__file__), "..")
-    for name in ("data/build_dummy.py", "question_gen/question_generate.py"):
-        src = open(os.path.join(root, name), encoding="utf-8").read()
-        assert "anything else\\u2014no explanations" in src and "else - no" not in src
+def test_prompt_uses_the_official_dash():
+    import prompts
+
+    assert "anything else\u2014no explanations" in prompts.CHALLENGER_SYSTEM
 
 
 def test_rejections():
@@ -86,7 +85,7 @@ def test_all_failed():
     assert cr.cluster_share(["", ""]) == [0.5, 0.5]
 
 
-def test_parallel_bleu_matches_serial(monkeypatch=None):
+def test_parallel_bleu_matches_serial():
     import random
     rng = random.Random(0)
     words = [f"w{i}" for i in range(60)]

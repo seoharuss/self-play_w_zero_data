@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.join(ROOT, "reward"))
 sys.path.insert(0, os.path.join(ROOT, "question_filter"))
 import judge_worker  # noqa: E402
 import novelty as nv  # noqa: E402
+import prompts  # noqa: E402
 import solver_reward as sr  # noqa: E402
 import upload_to_parquet as up  # noqa: E402
 import validity as vd  # noqa: E402
@@ -102,7 +103,7 @@ def test_math_answers_only_after_the_gate_with_the_plain_prompt():
     assert rows[0]["validity_decision"] == "VALID" and rows[0]["results"] == ["1", "None"]
     assert rows[1]["validity_decision"] == "INVALID" and rows[1]["results"] == []
     assert [c[1] for c in model.calls] == ["votes", "math"]
-    assert model.calls[1][0] == ["system:" + vd.SOLVER_SYSTEM + "|user:good"]
+    assert model.calls[1][0] == ["system:" + prompts.SOLVER_SYSTEM + "|user:good"]
 
 
 @needs_official
@@ -129,19 +130,13 @@ def test_vote_sampling_matches_official():
 
 @needs_official
 def test_challenger_prompt_matches_official():
-    import importlib.util
-
-    path = os.path.join(ROOT, "data", "build_dummy.py")
-    spec = importlib.util.spec_from_file_location("build_dummy", path)
-    dummy = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(dummy)
     src = open(f"{OFFICIAL}/verl/utils/dataset.py", encoding="utf-8").read()
     start = src.index('if "questioner_format" in format_prompt:')
     block = src[src.index("return [", start) + len("return "):]
     block = block[: block.index("\n            ]\n") + len("\n            ]")]
     system, user = eval(block)  # the official literal, read from a trusted local checkout
-    assert dummy.SYSTEM_PROMPT == system["content"]
-    assert dummy.USER_PROMPT == user["content"]
+    assert prompts.CHALLENGER_SYSTEM == system["content"]
+    assert prompts.CHALLENGER_USER == user["content"]
 
 
 def test_labels_come_only_from_boxes():
@@ -197,7 +192,7 @@ def _run_fake_judge(monkeypatch, tmp_path, script, timeout=60):
     monkeypatch.setattr(nv.subprocess, "Popen", popen)
     monkeypatch.setattr(nv, "JUDGE_TIMEOUT_SECS", timeout)
     tasks = [{"cache_key": str(i), "candidate_index": i, "prompt": "p"} for i in range(2)]
-    return nv.run_judge(tasks, "model", ["0", "1"], str(tmp_path), str(tmp_path), 18000)
+    return nv.run_judge(tasks, "model", ["0", "1"], str(tmp_path), str(tmp_path))
 
 
 def test_judge_returns_all_labels(monkeypatch, tmp_path):

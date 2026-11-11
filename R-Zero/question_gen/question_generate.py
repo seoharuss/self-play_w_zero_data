@@ -1,88 +1,36 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-Generate `--num_samples` problems with the challenger model using vLLM on a
-single GPU. Output: JSON list of {question, answer, score=0 or -1}.
+Generate `--num_samples` problems with the challenger on one GPU. Output: a JSON list of
+{question, answer, score}, score 0 if the response passes the challenger reward's format
+check and -1 otherwise.
 
-Mirrors R-Zero's question_generate/question_generate.py, except the output path
-is a CLI arg (not env STORAGE_PATH), temperature/top_p are configurable, and a question
-is kept only if it passes the challenger reward's format check. The official code
-accepts more, taking the last of several blocks.
+Mirrors R-Zero's question_generate/question_generate.py, which accepts more: it takes
+the last of several blocks.
 """
 
 import argparse
 import json
 import os
 import sys
-from typing import List
 
 import vllm
 from transformers import AutoTokenizer
-from vllm.outputs import RequestOutput
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from reward.answer_equiv import parse_challenger_output  # noqa: E402
+from reward.prompts import challenger_chat, render  # noqa: E402
 from reward.rzero_timing import gpu, timed  # noqa: E402
-
-
-SYSTEM_PROMPT = (
-    "You are an expert competition-math problem setter.\n"
-    "FIRST, in your private scratch-pad, think step-by-step to design a "
-    "brand-new, non-trivial problem. The problem could come from any field of "
-    "mathematics, including but not limited to algebra, geometry, number "
-    "theory, combinatorics, prealgebra, probability, statistics, and calculus. "
-    "Aim for a difficulty such that fewer than 30 % of advanced high-school "
-    "students could solve it. Avoid re-using textbook clichés or famous "
-    "contest problems.\n"
-    "THEN, without revealing any of your private thoughts, output **exactly** "
-    "the following two blocks:\n\n"
-    "<question>\n{The full problem statement on one or more lines}\n"
-    "</question>\n\n"
-    r"\boxed{final_answer}"
-    "\n\nDo NOT output anything else\u2014no explanations, no extra markup."
-)
-USER_PROMPT = (
-    "Generate one new, challenging reasoning question now. "
-    "Remember to format the output exactly as instructed."
-)
 
 
 def main(args: argparse.Namespace) -> None:
     tokenizer = AutoTokenizer.from_pretrained(args.model)
-    if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
     with timed("pool_model_load", gpu()):
-        model = vllm.LLM(
-            model=args.model,
-            tokenizer=args.model,
-            gpu_memory_utilization=args.gpu_mem_util,
-            seed=int(args.seed),
-        )
-    chat = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": USER_PROMPT},
-    ]
-    if tokenizer.chat_template:
-        prompt = tokenizer.apply_chat_template(
-            chat,
-            tokenize=False,
-            add_generation_prompt=True,
-            add_special_tokens=True,
-        )
-    else:
-        prompt = f"system: {chat[0]['content']}\nuser: {chat[1]['content']}"
-    sp = vllm.SamplingParams(
-        max_tokens=args.max_tokens,
-        temperature=args.temperature,
-        top_p=args.top_p,
-        n=1,
-        stop_token_ids=[tokenizer.eos_token_id],
-    )
+        model = vllm.LLM(model=args.model, tokenizer=args.model, gpu_memory_utilization=0.85, seed=int(args.seed))
+    sp = vllm.SamplingParams(max_tokens=4096, temperature=1.0, top_p=0.99, n=1, stop_token_ids=[tokenizer.eos_token_id])
     print(f"[gen seed={args.seed}] generating {args.num_samples}")
     with timed("pool_generation", gpu()):
-        completions: List[RequestOutput] = model.generate(
-            [prompt] * args.num_samples, sampling_params=sp
-        )
+        completions = model.generate(render(tokenizer, [challenger_chat()]) * args.num_samples, sampling_params=sp)
 
     results = []
     for c in completions:
@@ -103,12 +51,8 @@ def main(args: argparse.Namespace) -> None:
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--model", type=str, required=True)
-    p.add_argument("--num_samples", type=int, default=2000)
-    p.add_argument("--seed", type=str, default="0", help="seed and shard suffix")
+    p.add_argument("--num_samples", type=int, required=True)
+    p.add_argument("--seed", type=str, required=True, help="seed and shard suffix")
     p.add_argument("--save_name", type=str, required=True)
     p.add_argument("--out_dir", type=str, required=True)
-    p.add_argument("--gpu_mem_util", type=float, default=0.85)
-    p.add_argument("--max_tokens", type=int, default=4096)
-    p.add_argument("--temperature", type=float, default=1.0)
-    p.add_argument("--top_p", type=float, default=0.99)
     main(p.parse_args())

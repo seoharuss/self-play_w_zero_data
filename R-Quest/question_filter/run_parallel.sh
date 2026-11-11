@@ -22,19 +22,13 @@ source "$SCRIPT_DIR/../env_prelude.sh"
 LOG_DIR="$OUT_DIR/_logs"
 mkdir -p "$LOG_DIR"
 
-export VLLM_DISABLE_COMPILE_CACHE=1
-export VLLM_USE_DEEP_GEMM=0
-export VLLM_SKIP_DEEP_GEMM_WARMUP=1
-
-GPUS=(${RZERO_GEN_GPUS:-0 1 2 3})
+GPUS=($RZERO_GEN_GPUS)
 bash "$SCRIPT_DIR/../wait_gpu_free.sh" "${GPUS[*]}"
 PHASE_T0=$SECONDS
 PIDS=()
 for i in "${!GPUS[@]}"; do
     GPU=${GPUS[$i]}
-    # Unique per GPU: the torch.distributed default port would race.
-    MASTER_PORT=$((39500 + GPU * 7))
-    CUDA_VISIBLE_DEVICES=$GPU MASTER_PORT=$MASTER_PORT python "$SCRIPT_DIR/evaluate.py" \
+    CUDA_VISIBLE_DEVICES=$GPU python "$SCRIPT_DIR/evaluate.py" \
         --model "$MODEL" \
         --num_samples "$NUM_SAMPLES" \
         --seed "$i" \
@@ -43,22 +37,14 @@ for i in "${!GPUS[@]}"; do
         --out_dir "$OUT_DIR" \
         > "$LOG_DIR/eval_gpu${GPU}.log" 2>&1 &
     PIDS[$i]=$!
-    sleep 3
+    sleep 3  # stagger the engines' start-up
 done
 
-wait_all() {
-    local fail=0 pid
-    for pid in "$@"; do
-        if ! wait "$pid"; then
-            echo "[run_parallel.sh] pid $pid failed"
-            fail=1
-        fi
-    done
-    return $fail
-}
-
 echo "[run_parallel.sh] answer pids: ${PIDS[*]}"
-wait_all "${PIDS[@]}"
+if ! wait_all "${PIDS[@]}"; then
+    echo "[run_parallel.sh] the solver's answers failed; see $LOG_DIR" >&2
+    exit 1
+fi
 timing_record answers_phase $((SECONDS - PHASE_T0))
 
 # --- Phase 2: cluster answers with the verifier -----------------------------
@@ -72,7 +58,7 @@ PIDS=()
 for i in "${!GPUS[@]}"; do
     GPU=${GPUS[$i]}
     # Each client talks only to the verifier on its own GPU.
-    RZERO_VERIFIER_URLS="http://127.0.0.1:$((RZERO_VERIFIER_BASE_PORT + GPU))" \
+    RZERO_VERIFIER_URLS=$(verifier_urls "$GPU") \
         python "$SCRIPT_DIR/cluster_answers.py" \
         --seed "$i" \
         --save_name "$SAVE_NAME" \

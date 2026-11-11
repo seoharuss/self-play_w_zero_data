@@ -1,8 +1,7 @@
 #!/bin/bash
-# Launch N vLLM Flask reward servers on the GPUs in RZERO_REWARD_GPUS (default
-# "2 3") for the challenger training step. Ports are BASE_PORT + i (server index).
-# challenger_reward.py queries the same ports for i in 0..RZERO_NUM_SERVERS-1, so
-# keep RZERO_REWARD_GPUS count == RZERO_NUM_SERVERS.
+# Launch one vLLM Flask reward server per GPU in RZERO_REWARD_GPUS for a challenger
+# training step, on port RZERO_BASE_PORT + i (server index), where
+# reward/challenger_reward.py queries them.
 #
 # Usage: bash start.sh <solver_model_path> <log_dir>
 
@@ -17,27 +16,23 @@ source "$SCRIPT_DIR/../env_prelude.sh"
 MODEL_PATH=${1:?"solver_model_path required"}
 LOG_DIR=${2:?"log_dir required"}
 
-BASE_PORT=${RZERO_BASE_PORT:-18000}
-REWARD_GPUS=(${RZERO_REWARD_GPUS:-2 3})
+REWARD_GPUS=($RZERO_REWARD_GPUS)
 NSRV=${#REWARD_GPUS[@]}
 
 mkdir -p "$LOG_DIR"
 
-# Each server's vLLM v1 EngineCore opens a torch.distributed master port, so
-# they need distinct ones to avoid EADDRINUSE races.
 PORTS=()
 for i in "${!REWARD_GPUS[@]}"; do
     GPU=${REWARD_GPUS[$i]}
-    PORT=$((BASE_PORT + i))
-    DIST=$((BASE_PORT + 100 + i))
+    PORT=$((RZERO_BASE_PORT + i))
     PORTS[$i]=$PORT
     # setsid: stop.sh kills the whole group, including vLLM's engine process.
-    CUDA_VISIBLE_DEVICES=$GPU VLLM_DP_MASTER_PORT=$DIST MASTER_PORT=$DIST \
+    CUDA_VISIBLE_DEVICES=$GPU \
         setsid python "$SCRIPT_DIR/start_vllm_server.py" \
         --port "$PORT" --model_path "$MODEL_PATH" \
         > "$LOG_DIR/vllm_${PORT}.log" 2>&1 &
     echo $! > "$LOG_DIR/vllm_${PORT}.pid"
-    # Stagger past multiproc init: shared compile-cache contention + port races.
+    # Stagger the engines' start-up: they pick their ports by probing for a free one.
     sleep 8
 done
 echo "[start.sh] Launched $NSRV vLLM servers on GPUs ${REWARD_GPUS[*]} ports ${PORTS[*]}"

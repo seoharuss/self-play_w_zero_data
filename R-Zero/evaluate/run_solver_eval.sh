@@ -18,7 +18,7 @@ source "$SCRIPT_DIR/../env_prelude.sh"
 
 MODEL=${1:?"solver model path required"}
 OUT_DIR=${2:?"out_dir required"}
-DATA_DIR=${DATA_DIR:-$SCRIPT_DIR/../benchmarks/data}
+DATA_DIR=$SCRIPT_DIR/../benchmarks/data
 DATASETS="math500 minervamath olympiadbench gsm8k amc23 aime24 aime25"
 RESP_DIR="$OUT_DIR/responses"
 LOG_DIR="$RESP_DIR/logs"

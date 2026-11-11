@@ -7,18 +7,14 @@ set -u
 
 LOG_DIR=${1:?"log_dir required"}
 
-# Iterating start.sh's pid files scopes the kill to exactly this run's servers,
-# for any N = RZERO_NUM_SERVERS.
+# Iterating start.sh's pid files scopes the kill to exactly this run's servers.
 shopt -s nullglob
 for PID_FILE in "$LOG_DIR"/vllm_*.pid; do
     port=$(basename "$PID_FILE" .pid); port=${port#vllm_}
     PID=$(cat "$PID_FILE")
     # vLLM's multiprocessing children (EngineCore, resource_tracker) outlive their
-    # parent and HOLD GPU memory, so signal the group even if the leader is gone. The
-    # direct kills cover servers started before start.sh used setsid.
+    # parent and HOLD GPU memory, so signal the group even if the leader is gone.
     kill -KILL -- "-$PID" 2>/dev/null || true
-    pkill -KILL -P "$PID" 2>/dev/null || true
-    kill -KILL "$PID" 2>/dev/null || true
     echo "[stop.sh] killed process group $PID (port $port)"
     rm -f "$PID_FILE"
 done
