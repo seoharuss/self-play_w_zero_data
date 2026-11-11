@@ -2,8 +2,7 @@
 # Common environment overrides for all R-Quest recipe scripts.
 #
 # Sourced (not executed) by run_rquest.sh, challenger_train.sh, solver_train.sh,
-# vllm_service/start.sh, evaluate/run_solver_eval.sh and
-# evaluate/serve_recheck_judge.sh. question_gen/run_parallel.sh and
+# vllm_service/start.sh and evaluate/run_solver_eval.sh. question_gen/run_parallel.sh and
 # question_filter/run_parallel.sh inherit these as children of solver_train.sh;
 # run standalone they lose the cache redirect and the offline flags.
 #
@@ -82,4 +81,22 @@ timing_record() {  # name seconds
     [[ -n "${RZERO_TIMING_FILE:-}" ]] || return 0
     printf '{"stage": "%s", "name": "%s", "secs": %s}\n' \
         "${RZERO_TIMING_STAGE:-other}" "$1" "$2" >> "$RZERO_TIMING_FILE" || true
+}
+
+# Comma-separated URLs of the verifier servers on the given GPUs, for RZERO_VERIFIER_URLS.
+verifier_urls() {  # "<gpu indices>"
+    local g urls=""
+    for g in $1; do
+        urls+="${urls:+,}http://127.0.0.1:$((RZERO_VERIFIER_BASE_PORT + g))"
+    done
+    echo "$urls"
+}
+
+# Wait for every pid; fails if any of them did.
+wait_all() {
+    local fail=0 pid
+    for pid in "$@"; do
+        wait "$pid" || fail=1
+    done
+    return $fail
 }

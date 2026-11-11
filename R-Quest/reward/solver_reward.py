@@ -11,7 +11,7 @@ Solver reward, by the source of the row:
         no usable boxed answer                  -0.1
 
 Multiple \\boxed{} blocks are allowed; only the LAST counts as the model's answer,
-matching the LLM-judge convention in `llm_recheck.py`.
+as in the benchmark grading (evaluate/grade_responses.py).
 
 Called by RZeroBatchManager, so all of a step's responses are verified in one
 concurrent pass.

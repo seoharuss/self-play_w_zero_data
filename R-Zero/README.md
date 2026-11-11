@@ -7,7 +7,7 @@ instead of a rule-based checker. Derived from the J-Zero repo's `baselines/r-zer
 ## Install
 
 ```bash
-bash setup_env.sh /abs/path/to/install_root   # SKIP_EVAL=1 skips the judge env and model
+bash setup_env.sh /abs/path/to/install_root
 cp env.example.sh my_env.sh                   # fill in the paths, then: source my_env.sh
 ```
 
@@ -102,8 +102,8 @@ and measurements.
 
 ## Verifier
 
-`reward/verifier_client.py` is the one path for comparing answers: majority voting, solver
-reward, and the benchmark base grade.
+`reward/verifier_client.py` is the one path to the verifier: majority voting, solver reward,
+and the second stage of benchmark grading.
 
 - Majority voting compares an answer only with existing cluster representatives, stopping at
   the first match. Both directions must agree; the first "no" ends the comparison, so this costs
@@ -127,11 +127,16 @@ not run and the model receives a tool error.
 bash evaluate/run_solver_eval.sh <checkpoint> <out_dir>
 ```
 
-Runs 7 math benchmarks in `benchmarks/data`: CoSineVerifier grades first, then answers scored
-below 0.5 are rechecked by Qwen3.8-27B (`enable_thinking=False`). The judge needs `JUDGE_VENV_PY`.
-The `baseline_pct` reference in `summary.json` was measured with the earlier grader, so its gap
-also reflects the grader change. Greedy for MATH-500/Minerva/OlympiadBench/GSM8K; mean@32 at
-temperature 0.6 for AMC/AIME.
+Runs the 7 math benchmarks in `benchmarks/data` and writes `<out_dir>/summary.json`. Greedy for
+MATH-500/Minerva/OlympiadBench/GSM8K; mean@32 at temperature 0.6 for AMC/AIME. The answer is the
+last `\boxed{}` of a response, graded in two stages:
+
+1. verl's `math_verify` scorer, a rule-based comparison with the ground truth.
+2. Answers it rejects go to CoSineVerifier-Tool-4B, which decides.
+
+A response without a `\boxed{}` is wrong. `summary.json` gives, per benchmark, how many answers
+each stage accepted, and `no_verdict`: verifications that ended without a verdict and so count
+as wrong. Use a new `<out_dir>` for every checkpoint; one that holds another model's responses is refused.
 
 ## wandb
 

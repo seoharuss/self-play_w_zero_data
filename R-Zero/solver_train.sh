@@ -68,7 +68,7 @@ export DATA_DIR
 echo "[solver_train.sh] DATA_DIR=$DATA_DIR"
 
 # NOTE: in-training validation is disabled across the board. The authoritative eval
-# is evaluate/run_solver_eval.sh, with its LLM recheck.
+# is evaluate/run_solver_eval.sh.
 if [[ "${SMOKE:-0}" == "1" ]]; then
     VAL_BEFORE_TRAIN=False
     TEST_FREQ=-1

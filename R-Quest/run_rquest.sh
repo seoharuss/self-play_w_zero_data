@@ -72,7 +72,7 @@ else
     TAG="full"
 fi
 
-# Per-iter eval: off by default, since the evaluation also needs the judge env.
+# Per-iter eval: off by default. Evaluate the checkpoints you want afterwards instead.
 SKIP_PER_ITER_EVAL=${RZERO_SKIP_PER_ITER_EVAL:-1}
 
 echo "[run_rquest] BASE=$BASE_MODEL INITIAL_SOLVER=$INITIAL_SOLVER TAG=$TAG NITER=$NITER"
@@ -178,9 +178,7 @@ for ITER in $(seq "$START_ITER" $NITER); do
     merge_iteration "$ITER" "$CHAL_EXP" "$SOL_EXP" "$ITER_DIR" &
     MERGE_PIDS+=($!)
 
-    # --- (c) Per-iter 7-benchmark eval (CoSineVerifier + LLM recheck, local judge) ---
-    # OFF by default: evaluate the checkpoints you want afterwards instead.
-    # See SKIP_PER_ITER_EVAL above.
+    # --- (c) Per-iter 7-benchmark eval; see SKIP_PER_ITER_EVAL above -------
     if [[ "${SMOKE:-0}" != "1" && "$SKIP_PER_ITER_EVAL" != "1" ]]; then
         EVAL_ROOT="$OUT_ROOT/eval_${TAG}"
         mkdir -p "$EVAL_ROOT"

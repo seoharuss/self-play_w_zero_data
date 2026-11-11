@@ -1,7 +1,6 @@
 # Copy, fill in, and source before running any launcher.
 export RZERO_HOME=/abs/path/to/install_root           # <install_root> from setup_env.sh
 export RZERO_VENV=$RZERO_HOME/venv
-export JUDGE_VENV_PY=$RZERO_HOME/venv-eval/bin/python # evaluation only
 export RZERO_ENV_FILE=$RZERO_HOME/rzero.env           # see below
 export OUT_ROOT=${OUT_ROOT:-$RZERO_HOME/outputs}
 # On the 4B model each stage keeps 7.6 GB, its HF export: 10 iterations need about
