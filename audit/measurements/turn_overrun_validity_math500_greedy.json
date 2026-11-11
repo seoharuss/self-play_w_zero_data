@@ -1,0 +1,22 @@
+{
+  "model": "jinyuan222/R-Quest-Qwen3-4B-Validity-RL",
+  "eos_token_id": 151643,
+  "turn_marker_ids": [
+    151644,
+    151645
+  ],
+  "questions": 500,
+  "counts": {
+    "responses": 500,
+    "finish_stop": 489,
+    "no_turn_marker": 500,
+    "finish_length": 11,
+    "no_parsable_box": 16
+  },
+  "shares": {
+    "finish_stop": 0.978,
+    "no_turn_marker": 1.0,
+    "finish_length": 0.022,
+    "no_parsable_box": 0.032
+  }
+}

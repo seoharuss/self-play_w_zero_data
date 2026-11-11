@@ -1,0 +1,22 @@
+{
+  "model": "Qwen/Qwen3-4B-Base",
+  "eos_token_id": 151643,
+  "turn_marker_ids": [
+    151644,
+    151645
+  ],
+  "questions": 500,
+  "counts": {
+    "responses": 500,
+    "finish_stop": 482,
+    "no_turn_marker": 500,
+    "finish_length": 18,
+    "no_parsable_box": 30
+  },
+  "shares": {
+    "finish_stop": 0.964,
+    "no_turn_marker": 1.0,
+    "finish_length": 0.036,
+    "no_parsable_box": 0.06
+  }
+}
