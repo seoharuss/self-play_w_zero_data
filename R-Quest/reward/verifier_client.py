@@ -304,14 +304,19 @@ def log_stats(tag: str, stats: collections.Counter) -> None:
 
 
 def verify_batch(
-    triples: Iterable[Tuple[str, str, str]], urls: Optional[Sequence[str]] = None, tag: str = "batch"
+    triples: Iterable[Tuple[str, str, str]],
+    urls: Optional[Sequence[str]] = None,
+    tag: str = "batch",
+    stats: Optional[collections.Counter] = None,
 ) -> List[bool]:
-    """Blocking helper for threads without a running event loop."""
+    """Blocking helper for threads without a running event loop. `stats` receives the counters."""
 
     async def _run() -> List[bool]:
         async with Verifier(urls) as v:
             out = await asyncio.gather(*(v.verify(q, p, r) for q, p, r in triples))
             log_stats(tag, v.stats)
+            if stats is not None:
+                stats.update(v.stats)
             return list(out)
 
     return asyncio.run(_run())

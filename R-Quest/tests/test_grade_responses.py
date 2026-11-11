@@ -16,11 +16,12 @@ def test_rule_accepts_equivalent_forms_only():
 def test_verifier_sees_only_what_the_rule_rejects(tmp_path, monkeypatch):
     seen = []
 
-    def fake_verifier(triples):
+    def fake_verify_batch(triples, tag, stats):
         seen.extend(triples)
-        return [pred == "four" for _, pred, _ in triples], {"no_verdict": 1}
+        stats["no_verdict"] += 1
+        return [pred == "four" for _, pred, _ in triples]
 
-    monkeypatch.setattr(gr, "verifier_grades", fake_verifier)
+    monkeypatch.setattr(gr, "verify_batch", fake_verify_batch)
     raws = ["so \\boxed{4}", "\\boxed{four}", "\\boxed{5}", "the answer is 4", "first \\boxed{4}, then \\boxed{5}", "\\boxed{4"]
     in_path, out_path = tmp_path / "in.jsonl", tmp_path / "out.jsonl"
     in_path.write_text("".join(json.dumps({"question": f"q{i}", "ground_truth": "4", "raw": raw}) + "\n" for i, raw in enumerate(raws)))
@@ -36,3 +37,14 @@ def test_verifier_sees_only_what_the_rule_rejects(tmp_path, monkeypatch):
         "n": 6, "rule_correct": 1, "verifier_correct": 1, "no_boxed": 2, "no_verdict": 1,
         "final_correct": 2, "final_pct": 100.0 * 2 / 6,
     }
+
+
+def test_a_broken_rule_stage_stops_the_grading(monkeypatch):
+    # verl's scorer reports every failure as 0.0.
+    monkeypatch.setattr(gr.math_verify, "compute_score", lambda answer, ground_truth: 0.0)
+    try:
+        gr.rule_grades([("4", "4")])
+    except RuntimeError as exc:
+        assert "process pool is broken" in str(exc)
+    else:
+        raise AssertionError("a rule stage that rejects everything went unnoticed")

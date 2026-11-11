@@ -17,7 +17,7 @@ its grade, and the totals to --summary.
 from __future__ import annotations
 
 import argparse
-import asyncio
+import collections
 import json
 import os
 import sys
@@ -28,28 +28,25 @@ from verl.utils.reward_score import math_verify
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "reward"))
 from solver_reward import boxed_answer  # noqa: E402
-from verifier_client import Verifier, log_stats  # noqa: E402
+from verifier_client import verify_batch  # noqa: E402
 
 GRADER = "math_verify, then CoSineVerifier-Tool-4B on the answers it rejects"
+
+
+def _rule(answer: str, ground_truth: str) -> bool:
+    return math_verify.compute_score("\\boxed{" + answer + "}", ground_truth) > 0.5
 
 
 def rule_grades(pairs: Sequence[Tuple[str, str]]) -> List[bool]:
     """math_verify on (boxed answer, ground truth) pairs. An error or a timeout is a rejection."""
     # compute_score blocks on verl's own process pool, so threads are enough here.
     with ThreadPoolExecutor(max_workers=8) as pool:
-        return list(pool.map(lambda p: math_verify.compute_score("\\boxed{" + p[0] + "}", p[1]) > 0.5, pairs))
-
-
-def verifier_grades(triples: Sequence[Tuple[str, str, str]]) -> Tuple[List[bool], Dict[str, int]]:
-    """CoSineVerifier verdicts on (question, answer, ground truth), and the client's counters."""
-
-    async def _run():
-        async with Verifier() as v:
-            out = await asyncio.gather(*(v.verify(q, p, r) for q, p, r in triples))
-            log_stats("benchmark", v.stats)
-            return list(out), dict(v.stats)
-
-    return asyncio.run(_run())
+        grades = list(pool.map(lambda p: _rule(*p), pairs))
+    # compute_score turns every failure into a rejection, and a broken process pool fails on
+    # every later call: without this check the grader would become verifier-only unnoticed.
+    if not _rule("1", "1"):
+        raise RuntimeError("math_verify rejects 1 = 1: its process pool is broken, the grades above cannot be trusted")
+    return grades
 
 
 def grade_dataset(in_path: str, out_path: str) -> Dict[str, float]:
@@ -62,7 +59,10 @@ def grade_dataset(in_path: str, out_path: str) -> Dict[str, float]:
     boxed = [i for i, pred in enumerate(preds) if pred]
     by_rule = dict(zip(boxed, rule_grades([(preds[i], str(records[i]["ground_truth"])) for i in boxed])))
     rejected = [i for i in boxed if not by_rule[i]]
-    verdicts, stats = verifier_grades([(records[i]["question"], preds[i], str(records[i]["ground_truth"])) for i in rejected])
+    stats: collections.Counter = collections.Counter()
+    verdicts = verify_batch(
+        [(records[i]["question"], preds[i], str(records[i]["ground_truth"])) for i in rejected], tag="benchmark", stats=stats
+    )
     by_verifier = dict(zip(rejected, verdicts))
 
     for i, r in enumerate(records):
@@ -81,7 +81,7 @@ def grade_dataset(in_path: str, out_path: str) -> Dict[str, float]:
         "rule_correct": count["rule"],
         "verifier_correct": count["verifier"],
         "no_boxed": count["no_boxed"],
-        "no_verdict": stats.get("no_verdict", 0),
+        "no_verdict": stats["no_verdict"],
         "final_correct": correct,
         "final_pct": 100.0 * correct / n,
     }

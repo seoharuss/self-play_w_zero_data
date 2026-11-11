@@ -55,7 +55,11 @@ def main() -> None:
             continue
         df = pd.read_parquet(os.path.join(args.data_dir, f"{ds}.parquet"))
         recs = [
-            {"data_source": row["data_source"], "question": row["prompt"][0]["content"], "ground_truth": row["reward_model"]["ground_truth"]}
+            {
+                "data_source": row["data_source"],
+                "question": next(m["content"] for m in row["prompt"] if m["role"] == "user"),
+                "ground_truth": row["reward_model"]["ground_truth"],
+            }
             for i, (_, row) in enumerate(df.iterrows())
             if i % args.dp_total == args.dp_shard
         ]

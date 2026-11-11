@@ -18,6 +18,11 @@ export HYDRA_FULL_ERROR=1
 grpo_train() {
     local gpus=$1 log_dir=$2 exp_name=$3 ckpt_dir=$4 steps=$5 t0=$SECONDS
     shift 5
+    # The export is found at global_step_<steps>: the step count comes from the run script.
+    if [[ "${RZERO_EXTRA_HYDRA:-}" == *trainer.total_training_steps* || "${RZERO_EXTRA_HYDRA:-}" == *trainer.save_freq* ]]; then
+        echo "ERROR: RZERO_EXTRA_HYDRA must not set trainer.total_training_steps or trainer.save_freq" >&2
+        return 1
+    fi
     mkdir -p "$ckpt_dir"
     PYTHONUNBUFFERED=1 PYTHONFAULTHANDLER=1 CUDA_VISIBLE_DEVICES=$gpus python3 -u -m verl.trainer.main_ppo \
         algorithm.adv_estimator=grpo \

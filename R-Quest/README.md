@@ -103,8 +103,9 @@ SMOKE=1 bash launchers/launch_rquest_4b.sh     # tiny end-to-end check, about 19
 
 `SMOKE=1` runs 1 iteration with 1 Challenger step on 32 prompts, 400 questions and 1 Solver step
 on 8 prompts. `RZERO_SMOKE_{NITER,CHAL_STEPS,CHAL_BATCH,NUM_Q,SOLVER_STEPS,SOLVER_BATCH,SOLVER_MINI_BATCH}`
-change those numbers; a full run takes no such knobs. `RZERO_EXTRA_HYDRA` appends Hydra overrides,
-one per line, to both trainers.
+change those numbers; a full run takes no such knobs. The run stops if fewer rows than one Solver
+batch survive the filter. `RZERO_EXTRA_HYDRA` appends Hydra overrides, one per line, to both
+trainers; it must not change the step count, which names a stage's export.
 
 Each stage keeps only its HF export, 7.6 GB on the 4B model, and deletes its model and optimizer
 shards after exporting. 10 iterations need about 155 GB in `CKPT_ROOT`, plus about 53 GB while a stage
@@ -183,6 +184,10 @@ last `\boxed{}` of a response, graded in two stages:
 
 1. verl's `math_verify` scorer, a rule-based comparison with the ground truth.
 2. Answers it rejects go to CoSineVerifier-Tool-4B, which decides.
+
+An answer the first stage accepts is final. It is rule-based, so it has its own leniencies: a
+comma-separated answer matches in any order, for example. On Qwen3-4B-Base's responses to all 7
+benchmarks it accepted 1 answer in 5,965 that CoSineVerifier and a 27B judge had both rejected.
 
 A response without a `\boxed{}` is wrong. `summary.json` gives, per benchmark, how many answers
 each stage accepted, and `no_verdict`: verifications that ended without a verdict and so count
