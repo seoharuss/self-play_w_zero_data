@@ -84,6 +84,25 @@ fi
 DPT=${SOLV_DP_TOTAL:-4}
 echo "[run_solver_eval] EVAL_GPUS=$EVAL_GPUS dp_total=$DPT"
 
+# Existing responses are reused, so that an interrupted evaluation can continue. A
+# directory holding another model's responses, or another subsample's, must not be
+# reused: they would be graded and reported under this model's name.
+EVAL_STAMP="$RESP_DIR/.eval_source"
+EVAL_SOURCE="model=$MODEL dp_total=$DPT"
+if [[ -f "$EVAL_STAMP" ]]; then
+    if [[ "$(cat "$EVAL_STAMP")" != "$EVAL_SOURCE" ]]; then
+        echo "[run_solver_eval] FATAL: $RESP_DIR holds responses for '$(cat "$EVAL_STAMP")', not '$EVAL_SOURCE'." >&2
+        echo "  Use a new <out_dir>, or delete this one to evaluate again." >&2
+        exit 1
+    fi
+elif compgen -G "$RESP_DIR/*.jsonl" >/dev/null; then
+    echo "[run_solver_eval] FATAL: $RESP_DIR holds responses of unknown origin (no .eval_source)." >&2
+    echo "  Use a new <out_dir>, or delete this one to evaluate again." >&2
+    exit 1
+else
+    echo "$EVAL_SOURCE" > "$EVAL_STAMP"
+fi
+
 PIDS=()
 T0=$(date +%s)
 SHARD=0
