@@ -1,0 +1,106 @@
+{
+ "questions": 435,
+ "rounds": [
+  {
+   "with_sam": false,
+   "solver_secs": 333.2,
+   "sam_runs_started_inside": 0
+  },
+  {
+   "with_sam": true,
+   "solver_secs": 400.8,
+   "sam_runs_started_inside": 6
+  },
+  {
+   "with_sam": true,
+   "solver_secs": 383.4,
+   "sam_runs_started_inside": 6
+  },
+  {
+   "with_sam": true,
+   "solver_secs": 386.0,
+   "sam_runs_started_inside": 6
+  },
+  {
+   "with_sam": true,
+   "solver_secs": 392.8,
+   "sam_runs_started_inside": 6
+  },
+  {
+   "with_sam": true,
+   "solver_secs": 389.8,
+   "sam_runs_started_inside": 6
+  },
+  {
+   "with_sam": false,
+   "solver_secs": 338.7,
+   "sam_runs_started_inside": 0
+  }
+ ],
+ "sam_runs": [
+  74.0,
+  72.0,
+  68.1,
+  72.0,
+  69.1,
+  61.0,
+  69.0,
+  73.1,
+  73.0,
+  69.1,
+  68.0,
+  58.0,
+  74.1,
+  71.1,
+  68.0,
+  67.0,
+  69.1,
+  60.0,
+  72.0,
+  66.1,
+  69.0,
+  71.0,
+  76.4,
+  60.1,
+  69.0,
+  70.1,
+  69.0,
+  66.0,
+  69.0,
+  66.0
+ ],
+ "sam_failures": [],
+ "peak_memory_mib": {
+  "2": 159932,
+  "3": 159932
+ },
+ "code_changes": {
+  "alone_repeated": {
+   "codes_changed": 9,
+   "of": 435,
+   "cosine_of_changed_mean": 0.98,
+   "cosine_min": 0.9055,
+   "r_rep_mean_abs_diff": 0.0014,
+   "p_map_mean_abs_diff": 0.0003
+  },
+  "beside_solver_vs_alone": {
+   "codes_changed": 49,
+   "of": 435,
+   "cosine_of_changed_mean": 0.9644,
+   "cosine_min": 0.4108,
+   "r_rep_mean_abs_diff": 0.0055,
+   "p_map_mean_abs_diff": 0.0014
+  },
+  "alone_vs_one_batch_of_10533": {
+   "codes_changed": 66,
+   "of": 435,
+   "cosine_of_changed_mean": 0.9612,
+   "cosine_min": 0.4108,
+   "r_rep_mean_abs_diff": 0.0143,
+   "p_map_mean_abs_diff": 0.0026
+  },
+  "r_rep_std": 0.0453,
+  "p_map_std": 0.0692,
+  "memory_rows": 1353
+ }
+}
