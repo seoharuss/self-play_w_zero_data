@@ -10,14 +10,17 @@
 
 ## 1. 환경 (새 4x B200 컨테이너)
 
-`CLAUDE.md`의 Environment 절대로입니다. install root가 없으면 다시 만듭니다.
+install root를 새로 만듭니다. `uv`가 필요하고, 경로가 `/home/mlilab`이 아니면 아래와 `CLAUDE.md`의 경로를 바꿔 읽습니다.
 
 ```bash
-bash R-Quest/setup_env.sh /home/mlilab/rpalette_env     # venv, verl accb1a07 + patch, 모델 다운로드
-source /home/mlilab/rpalette_env/env.sh
+ROOT=/home/mlilab/rpalette_env
+bash R-Quest/setup_env.sh $ROOT          # venv, verl accb1a07 + patch, 모델 다운로드. R-Zero와 Vocab-Dropout도 이것으로 충분
+sed "s#/abs/path/to/install_root#$ROOT#" R-Zero/env.example.sh > $ROOT/env.sh
+echo WANDB_MODE=offline > $ROOT/rzero.env   # online으로 남기려면 WANDB_API_KEY=...
+source $ROOT/env.sh
 ```
 
-Vocab-Dropout은 새 모델이 필요 없습니다(`Qwen/Qwen3-4B-Base`, `Nanbeige/CoSineVerifier-Tool-4B`). `rzero.env`에 `WANDB_MODE=offline` 또는 `WANDB_API_KEY`가 있어야 합니다.
+Vocab-Dropout에 필요한 모델은 `Qwen/Qwen3-4B-Base`와 `Nanbeige/CoSineVerifier-Tool-4B`뿐입니다. repo 루트의 `.env`(GitHub key 등)는 git에 없으므로 필요하면 따로 가져옵니다.
 
 ## 2. CPU 테스트
 
