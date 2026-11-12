@@ -33,15 +33,15 @@ cd R-Zero && python -m pytest -q tests -p no:cacheprovider   # same in R-Quest; 
 - Layout: `env_prelude.sh` (environment, GPU layout, helpers), `grpo_stage.sh` (the trainer call and the HF export, shared by `challenger_train.sh` and `solver_train.sh`), `reward/prompts.py` (the one definition of the prompts and of the solver's answer sampling).
 - Files that are identical in `R-Zero/` and `R-Quest/` (check with `diff -rq`) must stay identical: fix both.
 
-## Facts established by the audits (2026-11-11)
+## Facts established by the audits (2026-11-11 and 2026-11-12)
 
 Each item was measured or re-read in code; details and evidence are in `audit/REPORT.md` and `audit/REPORT_FINAL.md`.
 
 - No code bug that invalidates training was found. Stage hand-off, reward formulas, GRPO grouping, reward-to-sample pairing and question-to-label pairing are correct. R-Zero's BLEU cluster share and box extraction equal the official functions on 2,560 real rollouts.
 - Updates per stage: Challenger 5 steps x 4 = 20 optimizer updates, Solver 15 x 4 = 60 (read from the optimizer state). Official R-Zero does about 128 Challenger updates per stage and official R-Quest 512, both on 4x the rollouts (512 prompts per step, here 128).
 - Loss aggregation is verl's default `token-mean`. The papers and official code average per response. About 10% of early Challenger responses hit the 4096-token cap and carry more than half of the loss weight.
-- Precision: fp32 master weights and optimizer state, bf16 forward, bf16 weights pushed to vLLM, and a bf16 HF export between stages (`verl/model_merger/fsdp_model_merger.py:169,181`). After a full-length stage the export differs from its start in 7.2% (Challenger) and 10.2% (Solver) of parameters; 81-87% of the fp32 update is dropped. Behaviour learned inside a stage is kept, because forward and rollout use the same bf16 cast. The official code and the official R-Quest checkpoint show the same.
-- A Challenger stage does train: format pass rate went 39% -> 88% in 5 steps, and its export generated 91.8% well-formed questions.
+- Precision: fp32 master weights and optimizer state, bf16 forward, bf16 weights pushed to vLLM, and a bf16 HF export between stages (`verl/model_merger/fsdp_model_merger.py:169,181`). After a full-length stage the export differs from its start in 7.2% (Challenger) and 10.2% (Solver) of parameters; 81-87% of the fp32 update is dropped. R-Quest measures the same (7.2% and 9.9%). Behaviour learned inside a stage is kept, because forward and rollout use the same bf16 cast. The official code and the official R-Quest checkpoint show the same.
+- A Challenger stage does train: format pass rate went 39% -> 88% in 5 steps, and its export generated 91.8% well-formed questions. R-Quest at full settings: 34% -> 85%, validity pass 19% -> 49%, and 92.0% well-formed questions.
 - Generation stops only on `<|endoftext|>` (151643); `<|im_end|>` is not a stop token. Measured on 1,820 responses of the base model and the R-Quest initial solver: neither `<|im_end|>` nor `<|im_start|>` is ever generated, so nothing needs fixing there.
 - The format check is stricter than the official one on purpose (README). On the base model it rejects 38% of what the official check accepts; after 5 training steps 6%.
 - Official code details that differ from the papers: first training step of every stage runs at lr 0; Challenger reward is `min(p,1-p) - r_rep` without the clamp; format failure scores -1 (R-Zero paper says 0) or -0.5 (R-Quest paper says -1); solver reward is 0.9*correct + 0.1*format; filter uses m=9 and band [0.3, 0.8].
@@ -54,7 +54,7 @@ Each item was measured or re-read in code; details and evidence are in `audit/RE
 - A model served through `vllm serve` is capped at its `generation_config.json`'s `max_new_tokens`, which is 2048 for Qwen3-4B-Base and every export trained from it, and absent in the R-Quest validity checkpoint. No path here is affected: the trainers, the reward server, the filter and the evaluation pass explicit `SamplingParams` (measured: evaluation responses reach 4096 tokens). A new stage that serves a solver over the OpenAI API would be.
 - The benchmark parquets match their public sources in every question and answer (AIME25: 12 questions differ in typesetting only; Minerva: one answer written `\arcsin` instead of `np.arcsin`).
 - CoSineVerifier is called with the model repo's prompts byte for byte, but greedily and with 1024 new tokens per turn, where the repo's `demo.py` samples at temperature 0.6 with 2048. Every verification without a verdict seen so far ended at the 1024-token limit; they count as mismatches.
-- Timing on this server: R-Zero iteration about 2 h 20 min at full settings (estimate from a full-length stage run with 2,000 questions); smoke about 18 min per iteration for R-Zero and 16 min for R-Quest; the 7-benchmark evaluation of one checkpoint about 6 min.
+- Timing on this server: R-Zero iteration about 2 h 20 min at full settings (estimate from a full-length stage run with 2,000 questions); R-Quest iteration 2 h 16 min at full settings (measured: Challenger 41 min, question generation and filter 72 min, Solver 21 min); smoke about 18 min per iteration for R-Zero and 16 min for R-Quest; the 7-benchmark evaluation of one checkpoint about 6 min.
 
 ## Decisions (made by the user on 2026-11-11, after reading the audit)
 

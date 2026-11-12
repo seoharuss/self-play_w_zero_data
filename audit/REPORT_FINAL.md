@@ -1,17 +1,15 @@
 # R-Zero / R-Quest baseline 최종 감사 보고서
 
 - 대상: `R-Zero/`, `R-Quest/` (branch `audit/final`, 1차 감사가 끝난 `main`의 `13e57e2`에서 시작)
-- 감사일: 2026-11-11
+- 감사일: 2026-11-11 ~ 2026-11-12
 - 환경: 4x B200. 이 서버의 홈 디렉터리가 새로 만들어져 있어서 install root `/home/mlilab/rpalette_env`를 `R-Quest/setup_env.sh`로 다시 구축했습니다(verl `accb1a07` + patch, vLLM 0.11.0, torch 2.8.0).
 - 대조한 자료: 1차 보고서(`audit/REPORT.md`), 공식 R-Zero 코드(`Chengsong-Huang/R-Zero` @ `5699329`), 공식 R-Quest 코드(`JinYuanLi0012/R-Quest` @ `085c8ac`), CoSineVerifier 모델 repo의 `demo.py`, 고정한 verl과 설치된 vLLM 소스, benchmark의 공개 원본 7종.
-
-> **작성 중 (2026-11-11 23:15 중단).** `@@…@@` 표시는 아직 끝나지 않은 실행의 결과가 들어갈 자리입니다: R-Quest 본 설정 1 iteration과 그 precision 측정, 리뷰 반영 뒤 코드의 smoke, 실행 목록 표.
 
 이 보고서는 1차 보고서를 대체하지 않고 이어 씁니다. 용어(stage, training step, optimizer update, export)는 1차 보고서와 같습니다. 두 보고서가 다르게 말하는 부분은 이 보고서가 현재 상태입니다.
 
 ## 1. 결론 요약
 
-**baseline을 돌릴 수 있는 상태입니다. 학습 결과를 무효로 만드는 코드 버그는 이번에도 찾지 못했습니다.** 1차 감사 뒤에 코드가 세 번 바뀌었고(평가 채점 교체, script 단순화, 리뷰 반영), 바뀐 코드로 두 baseline의 3-iteration smoke와 평가를 다시 돌려 확인했습니다.
+**baseline을 돌릴 수 있는 상태입니다. 학습 결과를 무효로 만드는 코드 버그는 이번에도 찾지 못했습니다.** 1차 감사 뒤에 코드가 세 번 바뀌었고(평가 채점 교체, script 단순화, 리뷰 반영), 바뀐 코드로 두 baseline의 3-iteration smoke와 평가를 다시 돌렸고, 최종 코드로 R-Quest를 본 설정 그대로 1 iteration 돌려 확인했습니다(7절).
 
 - **1차에서 못 본 부분 13개를 점검했습니다(2절).** 문제가 없던 것 8개, 새로 알게 된 것 5개(3절)입니다.
 - **평가 채점을 요청대로 바꿨습니다(4절).** 마지막 `\boxed{}`를 verl의 `math_verify`로 먼저 채점하고, 거기서 틀린 답만 CoSineVerifier-Tool-4B가 판정합니다. Qwen3.8-27B judge와 그 환경은 제거했고, 1차의 미해결 항목이던 judge 멈춤(M6)도 함께 없어졌습니다.
@@ -30,7 +28,7 @@
 | 이번에 없어진 1차 항목 | M6(judge 멈춤), L3(잘못된 step export), L5(효과 없는 override), L15(틀린 주석) |
 | commit | 평가 채점 `2ae0fcc`, 단순화 `9b8ebd2`, 리뷰 반영 `ceb0c46`, 문서 (이 보고서) |
 | 코드 줄 수 (`R-Zero` + `R-Quest`, parquet·requirements·LICENSE 제외) | 9,140줄 → 7,411줄 (테스트 제외). R-Zero 4,889 → 3,455, R-Quest 5,251 → 3,956. 테스트는 1,824 → 2,075줄 |
-| 단위 테스트 | R-Zero @@TESTS_RZERO@@개, R-Quest @@TESTS_RQUEST@@개 통과 (공식 checkout 연결 시 skip 0개) |
+| 단위 테스트 | R-Zero 66개, R-Quest 104개 통과 (공식 checkout 연결 시 skip 0개) |
 
 
 ## 2. 1차 감사에서 못 본 부분과 이번 점검
@@ -46,7 +44,7 @@
 | 5 | 평가의 전체 실행 | 4% 표본만, 1개 dataset에서 judge 멈춤 | 실측: Qwen3-4B-Base로 7개 전체 평가 2회(기존 채점, 새 채점) | 4절. 기존 채점에서도 이번에는 멈춤이 없었음. |
 | 6 | judge 멈춤(M6)의 원인 | 미확인 | 실측(judge log) | 원인 후보 확인(F1). 재현되지 않아 인과는 미확정. judge 제거로 종결. |
 | 7 | 3회 이상의 iteration 인계 | iteration 2까지 | 실측: 두 baseline 3-iteration smoke | 문제 없음. 두 baseline 모두 iteration 3의 Challenger가 iteration 2의 Solver·Challenger export에서, Solver가 iteration 2 Solver와 iteration 3 Challenger export에서 시작(log의 인자로 확인). R-Quest의 replay seed는 1, 2, 3. |
-| 8 | R-Quest 본 설정 길이 실행 | smoke(1 step)만 | 실측: 본 설정 1 iteration | @@RQUEST_FULL@@ |
+| 8 | R-Quest 본 설정 길이 실행 | smoke(1 step)만 | 실측: 본 설정 1 iteration | 문제 없음. 최종 코드로 2시간 16분에 끝남. Challenger의 형식 통과율이 5 step 동안 34% → 85%로 올랐고, 질문 10,000개에서 Solver 학습 데이터 2,921행이 만들어졌으며, Solver 15 step이 끝나고 export됨. bf16 export의 손실은 R-Zero에서 잰 값과 같은 수준(7.2절). |
 | 9 | 생성 seed와 재현성 | L8(Solver shuffle)만 | 정독(verl, vLLM) | 문제 없음. 7.3절에 표로 정리. |
 | 10 | `generation_config.json`의 `max_new_tokens` | 다루지 않음 | 정독(vLLM) + 실측(평가 응답 길이) | 현재 경로에는 영향 없음. 함정은 있음(F3). |
 | 11 | vLLM이 실제로 읽는 환경 변수 | 다루지 않음 | 정독(vLLM 0.11, 0.23) + 실측(실행 중 port) | 읽히지 않는 변수 7개를 지움(5절). |
@@ -127,8 +125,8 @@ Qwen3-4B-Base의 응답을 한 번 생성하고(greedy, AMC·AIME는 temperature
 
 | benchmark | n | 이전 방식 | 지금 방식 | 차이 | 지금 방식의 내역: math_verify 통과 / CoSineVerifier 통과 | box 없음 | verdict 없음 |
 |---|---|---|---|---|---|---|---|
-| MATH-500 | 500 | 72.40 | 72.20 | −0.20 | 358 / 3 | 31 | 0 |
-| Minerva | 272 | 45.22 | 38.97 | −6.25 | 66 / 40 | 25 | 1 |
+| MATH-500 | 500 | 72.40 | 72.20 (재채점 72.40) | −0.20 | 358 / 3 | 31 | 0 |
+| Minerva | 272 | 45.22 | 38.97 (재채점 39.34) | −6.25 | 66 / 40 | 25 | 1 |
 | OlympiadBench | 674 | 41.54 | 41.10 | −0.44 | 265 / 12 | 56 | 3 |
 | GSM8K | 1,319 | 82.34 | 81.43 | −0.91 | 1,054 / 20 | 134 | 0 |
 | AMC23 (mean@32) | 1,280 | 43.36 | 42.97 | −0.39 | 550 / 0 | 76 | 0 |
@@ -137,7 +135,8 @@ Qwen3-4B-Base의 응답을 한 번 생성하고(greedy, AMC·AIME는 temperature
 
 - 이전 방식에서 27B judge가 올려 준 답은 Minerva 19건, GSM8K 12건, AMC23 5건, OlympiadBench 3건, 나머지 0건입니다. 지금 방식에는 이 단계가 없으므로 그만큼 내려갑니다.
 - `math_verify`만으로는 Minerva의 단위가 붙은 답이나 다른 표기를 거의 인정하지 못합니다(66건). CoSineVerifier가 40건을 더 인정합니다. 다른 benchmark에서는 2단계의 몫이 작습니다.
-- CoSineVerifier의 판정은 실행마다 조금 달라집니다. 같은 (질문, 답, 정답)을 이전 실행에서는 1단계로, 이번에는 2단계로 판정했는데, 두 번 모두 CoSineVerifier가 본 2,901건 중 3건의 판정이 바뀌었습니다(MATH-500 1건, Minerva 1건, OlympiadBench 1건). greedy여도 vLLM의 batch 구성에 따라 수치가 달라지기 때문으로 보입니다. 점수로는 benchmark당 0.2~0.4점입니다.
+- 표의 "재채점"은 같은 응답을 최종 코드로 한 번 더 채점한 값입니다. 나머지 5개 benchmark는 두 번의 점수가 같았습니다.
+- CoSineVerifier의 판정은 실행마다 조금 달라집니다. 같은 (질문, 답, 정답)을 이전 실행에서는 1단계로, 이번에는 2단계로 판정했는데, 두 번 모두 CoSineVerifier가 본 2,901건 중 3건의 판정이 바뀌었습니다(MATH-500 1건, Minerva 1건, OlympiadBench 1건). 지금 방식으로 두 번 채점했을 때도 MATH-500과 Minerva에서 1건씩 달랐습니다. greedy여도 vLLM의 batch 구성에 따라 수치가 달라지기 때문으로 보입니다(원인은 확인하지 않았습니다). 점수로는 benchmark당 0.2~0.4점이므로, 방법 간 차이가 이 크기일 때는 채점 잡음과 구분되지 않습니다.
 - 한 checkpoint의 7개 benchmark 평가는 생성 약 4분(254초), 채점 약 1분입니다. 이전 방식은 judge를 올리고 재판정하는 데 약 7분이 걸렸고, judge가 멈추면 27분이 더 걸렸습니다.
 - 학습된 export(R-Zero smoke iteration 3의 Solver)도 `R-Quest/evaluate/`의 사본으로 4% 표본 평가를 끝까지 돌렸습니다(생성 153초, 채점 포함 209초, exit 0).
 
@@ -230,11 +229,68 @@ Qwen3-4B-Base의 응답을 한 번 생성하고(greedy, AMC·AIME는 temperature
 
 ### 7.1 실행한 것
 
-@@RUNS_TABLE@@
+GPU 실행은 모두 작업 트리가 아니라 commit의 스냅샷(`git archive`)에서 돌렸습니다. "수정 전"은 `13e57e2`, "단순화 후"는 `9b8ebd2`, "최종"은 `ceb0c46`입니다.
+
+| # | 실행 | 코드 | 결과 | 소요 |
+|---|---|---|---|---|
+| 1 | R-Zero smoke 1 iteration | 수정 전 | 통과 | 17분 31초 |
+| 2 | R-Quest smoke 1 iteration | 수정 전 | Challenger stage와 filter까지 통과. Solver stage는 8절의 사고로 중단됨 | 16분 |
+| 3 | Qwen3-4B-Base 7개 benchmark 전체 평가, 기존 채점(CoSineVerifier → 27B judge) | 수정 전 | 통과, 멈춤 없음 | 11분 (생성 254초) |
+| 4 | R-Zero smoke 3 iteration | 단순화 후 | 통과 | 48분 51초 |
+| 5 | R-Quest smoke 3 iteration | 단순화 후 | 통과 | 53분 16초 |
+| 6 | 3번의 응답을 새 채점(math_verify → CoSineVerifier)으로 채점 | 단순화 후 | 통과 | 2분 5초 |
+| 7 | 학습된 export 하나의 평가 smoke (4% 표본, 생성부터 채점까지) | 단순화 후 | 통과 | 3분 29초 |
+| 8 | R-Zero smoke 1 iteration | 최종 | 통과 | 15분 38초 |
+| 9 | 3번의 응답을 한 번 더 채점 | 최종 | 통과 | 2분 4초 |
+| 10 | R-Quest 본 설정 1 iteration (fp32 shard를 지우지 않는 사본) | 최종 | 통과 | 2시간 16분 |
+| 11 | 단위 테스트 전체 (CPU) | 최종 | R-Zero 66개, R-Quest 104개 통과, skip 0개 | 각 약 100초 |
+
+10번은 2026-11-11 밤에 한 번 시작했다가 GPU를 비워 달라는 요청으로 첫 step이 끝나기 전에 멈췄고, 11-12에 처음부터 다시 돌린 것입니다. 실행 기록은 `/home/mlilab/rpalette_env/outputs/queue{1,2,4}.status`에 있습니다. 1번 대기열의 종료 코드 표기는 믿을 수 없어서(8절) 1~3번은 log로 확인했습니다.
 
 ### 7.2 세부
 
-@@RUN_DETAILS@@
+**R-Quest 본 설정 1 iteration (10번).** 측정값은 `audit/measurements/rquest_full_iteration.json`에 있습니다.
+
+| stage | 소요 | 내역 |
+|---|---|---|
+| Challenger (5 step × 128 prompt × 4 rollout) | 41분 27초 | trainer 2,454초, export 32초. reward 계산이 step당 333~493초로 대부분을 차지 |
+| 질문 생성 + filter | 72분 2초 | 생성 91초, Solver 답변(validity 투표 포함) 3,927초, verifier 군집 257초 |
+| Solver (15 step × 128 prompt × 5 rollout) | 20분 38초 | trainer 1,098초(step당 58초), export 73초 |
+| 합계 | 2시간 16분 | stage 사이 정리 포함 |
+
+Challenger stage의 step별 값(rollout 512개의 평균):
+
+| step | 형식 통과 | validity 통과 | novelty | reward 평균 | 응답 길이 평균 | 4096 token에서 잘린 비율 |
+|---|---|---|---|---|---|---|
+| 1 | 34.2% | 19.1% | 11.1% | -0.343 | 819 | 11.5% |
+| 2 | 45.5% | 25.2% | 17.2% | -0.283 | 612 | 7.0% |
+| 3 | 61.3% | 35.0% | 22.3% | -0.210 | 480 | 5.3% |
+| 4 | 78.3% | 44.1% | 29.1% | -0.127 | 243 | 2.0% |
+| 5 | 85.0% | 49.4% | 33.2% | -0.087 | 250 | 2.1% |
+
+- 1차 감사가 R-Zero에서 본 것(형식 통과율 39% → 88%)과 같은 양상입니다. 학습률은 첫 step부터 1e-6입니다.
+- reward가 모두 같은 GRPO group의 비율은 17% → 0%로 줄었습니다.
+- 질문 흐름: 생성 10,000개 → 형식 통과 9,200개(92.0%) → validity gate 통과 5,598개 → 다수 답이 없거나 휴리스틱에 걸린 것을 뺀 5,157개 → band [0.25, 0.75] 안 2,629개 → replay 292행(10%, seed 1)을 섞어 2,921행.
+- Solver는 15 step에 1,920행을 쓰므로 2,921행 중 약 66%만 한 번씩 봅니다(script가 시작할 때 이 비율을 출력합니다).
+- Solver stage: 정답률은 step마다 47~58% 사이에서 움직였고(첫 5 step 평균 51.3%, 마지막 5 step 평균 54.0%), 형식 통과 96~99%, 잘린 응답 5.3% → 1.4%, 응답 길이 평균 1,017 → 879 token입니다. reward가 모두 같은 group은 step당 17~36%입니다. batch 안의 replay 비율은 6~13%였습니다.
+- verifier가 판정을 내지 못한 경우: filter 군집 32,775건 중 158건(0.48%, 그중 141건이 1024 token 상한), Solver reward 1,812건 중 10건(모두 상한). F4와 같은 현상입니다.
+- log의 traceback 2건은 Challenger trainer가 끝날 때 Python `resource_tracker`가 내는 종료 메시지이고, 학습과 export는 그 전에 끝나 있었습니다.
+
+**R-Quest의 precision (10번의 fp32 shard로 측정).** 1차 감사는 R-Zero에서만 쟀습니다. `measure_precision.py`로 시작 모델, fp32 shard, bf16 export를 비교했습니다.
+
+| stage | 시작 모델 | export에서 값이 바뀐 parameter | bf16 반올림 뒤 남은 update (L1) | 1차의 R-Zero 값 |
+|---|---|---|---|---|
+| Challenger, 20 update | Qwen3-4B-Base | 7.24% | 12.8% | 7.22%, 12.7% |
+| Solver, 60 update | R-Quest validity checkpoint | 9.90% | 18.6% | 10.23%, 19.0% |
+
+- 두 stage 모두 export는 fp32 weight를 bf16으로 cast한 것과 정확히 같습니다. fp32에서는 parameter의 99.99%가 바뀌었습니다.
+- 결론은 1차와 같습니다. fp32 update의 81~87%가 stage 사이 export에서 사라지고, 이는 공식 코드와 같은 동작이며, bf16 유지가 결정 사항입니다.
+
+**3-iteration smoke (4, 5번).** 두 baseline 모두 iteration 2, 3이 앞 iteration의 export에서 시작했고(2절 7번), 모든 stage가 export까지 끝났습니다. R-Quest의 replay seed는 iteration 번호대로 1, 2, 3이었습니다.
+
+**수정 전후 비교 (1, 2번과 4, 5번).** 네 stage의 resolved config 757개 key 중 7개만 다르고, 모두 경로이거나 쓰이지 않는 key입니다(5.2절).
+
+**평가 (3, 6, 7, 9번).** 4절에 있습니다. 7번은 R-Quest 쪽 사본으로 돌렸습니다(두 디렉터리의 평가 script는 같은 파일입니다).
 
 ### 7.3 생성 seed (재현성)
 
@@ -254,8 +310,8 @@ seed가 고정돼 있어도 vLLM의 batch 구성이 실행마다 달라질 수 �
 
 ### 7.4 이 작업이 남긴 파일
 
-- `/home/mlilab/rpalette_env/outputs/final_*`, `checkpoints/final_*`: 이번 실행들의 log와 export. 모두 smoke와 측정용이라 지워도 됩니다. @@DISK@@
-- `/home/mlilab/rpalette_env/src/`: GPU 실행에 쓴 코드 스냅샷(`base_13e57e2`, `new_9b8ebd2`와 shard를 지우지 않게 한 사본).
+- `/home/mlilab/rpalette_env/outputs/final_*`, `checkpoints/final_*`: 이번 실행들의 log와 export. 모두 smoke와 측정용이라 지워도 됩니다. 지금 checkpoint가 121 GB이고, 그중 105 GB가 R-Quest 본 설정 실행(`checkpoints/final_rquest_fullstep`)의 fp32 shard, optimizer state, export입니다. precision을 다시 잴 일이 없으면 지워도 됩니다. 앞선 smoke의 checkpoint(약 115 GB)는 확인이 끝난 뒤 지웠습니다.
+- `/home/mlilab/rpalette_env/src/`: GPU 실행에 쓴 코드 스냅샷(`base_13e57e2`, `new_9b8ebd2`, `new_ceb0c46`과 shard를 지우지 않게 한 사본).
 - `/home/mlilab/rpalette_env/venv-eval`(8.5 GB)과 `~/.cache/huggingface`의 `Qwen/Qwen3.8-27B`(56 GB): 제거한 judge용입니다. 더 쓰이지 않지만 지우지 않았습니다. 지워도 되는지 알려 주시면 지우겠습니다.
 - repo에 추가한 것: `audit/tools/compare_graders.py`, `audit/measurements/`의 측정 결과.
 
