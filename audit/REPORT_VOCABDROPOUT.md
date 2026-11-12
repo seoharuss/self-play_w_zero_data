@@ -338,10 +338,11 @@ GPU 실행은 smoke 하나입니다(`outputs/vd_smoke1`). **simplify와 code-rev
 
 | 확인 | 결과 |
 |---|---|
+| 끝까지 돌았는가 | 2 iteration 모두 완료, 종료 코드 0. iteration 2의 stage 시간은 Challenger 544초, 질문 생성과 filter 629초, Solver 261초 |
 | agent loop가 Ray actor에서 import되는가 | 됨. `AgentLoopWorker` 8개가 step마다 같은 마스크를 만듦 |
 | 학습의 마스크 | iteration 1: `42/iter1/train/0`, `/1`. iteration 2: `42/iter2/train/0`, `/1`. step마다 하나, iteration마다 다름 |
 | 행과 마스크 | `challenger_prompts.parquet` 96행(32 × 3)이 32행마다 seed 하나 |
-| 질문 생성의 마스크 | shard마다 2개(`42/iter1/gen<0-3>/0`, `/1`), 한 engine batch에 섞여 쓰임 |
+| 질문 생성의 마스크 | shard마다 2개(`42/iter1/gen<0-3>/0`, `/1`, iteration 2는 `42/iter2/…`), 한 engine batch에 섞여 쓰임 |
 | 마스크 밖 token | 없음(있으면 run이 멈춤) |
 | resolved config, Challenger | R-Zero smoke와 736개 key 중 14개가 다름: agent loop 2개, 경로와 이름 10개, smoke의 step 수 2개 |
 | resolved config, Solver | 10개가 다름: 모두 경로와 이름 |
@@ -359,6 +360,7 @@ iteration 1의 수치입니다. R-Zero 쪽은 `final_head_smoke_rzero`(Challenge
 | filter 뒤의 질문 수 | 130개 | 503개, 그중 구간 통과 181개 (36.0%) |
 | stage 시간 | — | Challenger 603초, 질문 생성과 filter 622초, Solver 265초 |
 
+- iteration 2에서는 filter 뒤 582개 중 254개(43.6%)가 구간을 통과했습니다.
 - 128개짜리 step 하나씩의 비교라 상한 도달률의 차이(16.4% 대 25.0%)는 표본 오차 안일 수 있습니다. iteration 2의 두 step은 14.8%와 18.0%였습니다.
 - verl 경로에서 요청마다 id 목록을 넘기는 비용은 step 시간에서 드러나지 않습니다.
 - log의 `Traceback` 두 종류(종료 시 wandb `finish`, `resource_tracker`의 `KeyError`)는 R-Zero smoke에도 있는 종료 시 메시지입니다.
