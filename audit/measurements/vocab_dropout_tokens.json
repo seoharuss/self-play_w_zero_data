@@ -1,0 +1,485 @@
+{
+  "model": "Qwen/Qwen3-4B-Base",
+  "tokenizer_vocab_size": 151643,
+  "len_tokenizer": 151669,
+  "model_vocab_size": 151936,
+  "eos": [
+    151643,
+    "<|endoftext|>"
+  ],
+  "pad": [
+    151643,
+    "<|endoftext|>"
+  ],
+  "special_protected": {
+    "151643": "<|endoftext|>",
+    "151644": "<|im_start|>",
+    "151645": "<|im_end|>",
+    "151646": "<|object_ref_start|>",
+    "151647": "<|object_ref_end|>",
+    "151648": "<|box_start|>",
+    "151649": "<|box_end|>",
+    "151650": "<|quad_start|>",
+    "151651": "<|quad_end|>",
+    "151652": "<|vision_start|>",
+    "151653": "<|vision_end|>",
+    "151654": "<|vision_pad|>",
+    "151655": "<|image_pad|>",
+    "151656": "<|video_pad|>"
+  },
+  "official_format_protected": {
+    "1": "\"",
+    "3": "$",
+    "7": "(",
+    "8": ")",
+    "9": "*",
+    "10": "+",
+    "11": ",",
+    "12": "-",
+    "14": "/",
+    "15": "0",
+    "16": "1",
+    "17": "2",
+    "18": "3",
+    "19": "4",
+    "20": "5",
+    "21": "6",
+    "22": "7",
+    "23": "8",
+    "24": "9",
+    "25": ":",
+    "27": "<",
+    "29": ">",
+    "58": "[",
+    "59": "\\",
+    "60": "]",
+    "62": "_",
+    "90": "{",
+    "92": "}",
+    "198": "Ċ",
+    "220": "Ġ",
+    "522": "</",
+    "611": "div",
+    "1291": "right",
+    "1631": "query",
+    "1733": "imes",
+    "2359": "left",
+    "4955": "\\t",
+    "7837": "structure",
+    "7841": "question",
+    "15380": "vars",
+    "26888": "sqrt",
+    "37018": "frac",
+    "50853": "cdot",
+    "79075": "boxed"
+  },
+  "minimal_format_protected": {
+    "27": "<",
+    "29": ">",
+    "59": "\\",
+    "90": "{",
+    "92": "}",
+    "522": "</",
+    "7841": "question",
+    "79075": "boxed"
+  },
+  "ids_never_allowed": {
+    "count": 279,
+    "named": {
+      "151657": "<tool_call>",
+      "151658": "</tool_call>",
+      "151659": "<|fim_prefix|>",
+      "151660": "<|fim_middle|>",
+      "151661": "<|fim_suffix|>",
+      "151662": "<|fim_pad|>",
+      "151663": "<|repo_name|>",
+      "151664": "<|file_sep|>",
+      "151665": "<tool_response>",
+      "151666": "</tool_response>",
+      "151667": "<think>",
+      "151668": "</think>"
+    }
+  },
+  "masks_seed42": {
+    "0.85": {
+      "bernoulli_kept": 129036,
+      "allowed_with_official_protection": 129054,
+      "share_of_model_vocab": 0.8494,
+      "same_seed_same_first_mask": true,
+      "second_mask_differs": true
+    },
+    "0.75": {
+      "bernoulli_kept": 113636,
+      "allowed_with_official_protection": 113658,
+      "share_of_model_vocab": 0.7481,
+      "same_seed_same_first_mask": true,
+      "second_mask_differs": true
+    }
+  },
+  "example_tokenization": [
+    [
+      [
+        "<",
+        true,
+        true
+      ],
+      [
+        "question",
+        true,
+        true
+      ],
+      [
+        ">Ċ",
+        false,
+        false
+      ],
+      [
+        "Let",
+        false,
+        false
+      ],
+      [
+        "Ġ$",
+        false,
+        false
+      ],
+      [
+        "x",
+        false,
+        false
+      ],
+      [
+        "$",
+        true,
+        false
+      ],
+      [
+        "Ġsatisfy",
+        false,
+        false
+      ],
+      [
+        "Ġ$",
+        false,
+        false
+      ],
+      [
+        "x",
+        false,
+        false
+      ],
+      [
+        "^",
+        false,
+        false
+      ],
+      [
+        "2",
+        true,
+        false
+      ],
+      [
+        "-",
+        true,
+        false
+      ],
+      [
+        "5",
+        true,
+        false
+      ],
+      [
+        "x",
+        false,
+        false
+      ],
+      [
+        "+",
+        true,
+        false
+      ],
+      [
+        "6",
+        true,
+        false
+      ],
+      [
+        "=",
+        false,
+        false
+      ],
+      [
+        "0",
+        true,
+        false
+      ],
+      [
+        "$.",
+        false,
+        false
+      ],
+      [
+        "ĠFind",
+        false,
+        false
+      ],
+      [
+        "Ġthe",
+        false,
+        false
+      ],
+      [
+        "Ġsum",
+        false,
+        false
+      ],
+      [
+        "Ġof",
+        false,
+        false
+      ],
+      [
+        "Ġall",
+        false,
+        false
+      ],
+      [
+        "Ġsuch",
+        false,
+        false
+      ],
+      [
+        "Ġ$",
+        false,
+        false
+      ],
+      [
+        "x",
+        false,
+        false
+      ],
+      [
+        "$",
+        true,
+        false
+      ],
+      [
+        ".Ċ",
+        false,
+        false
+      ],
+      [
+        "</",
+        true,
+        true
+      ],
+      [
+        "question",
+        true,
+        true
+      ],
+      [
+        ">ĊĊ",
+        false,
+        false
+      ],
+      [
+        "\\",
+        true,
+        true
+      ],
+      [
+        "boxed",
+        true,
+        true
+      ],
+      [
+        "{",
+        true,
+        true
+      ],
+      [
+        "5",
+        true,
+        false
+      ],
+      [
+        "}",
+        true,
+        true
+      ]
+    ],
+    [
+      [
+        "<",
+        true,
+        true
+      ],
+      [
+        "question",
+        true,
+        true
+      ],
+      [
+        ">Ċ",
+        false,
+        false
+      ],
+      [
+        "Find",
+        false,
+        false
+      ],
+      [
+        "Ġthe",
+        false,
+        false
+      ],
+      [
+        "Ġvalue",
+        false,
+        false
+      ],
+      [
+        "Ġof",
+        false,
+        false
+      ],
+      [
+        "Ġ$\\",
+        false,
+        false
+      ],
+      [
+        "frac",
+        true,
+        false
+      ],
+      [
+        "{",
+        true,
+        true
+      ],
+      [
+        "3",
+        true,
+        false
+      ],
+      [
+        "}{",
+        false,
+        false
+      ],
+      [
+        "4",
+        true,
+        false
+      ],
+      [
+        "}",
+        true,
+        true
+      ],
+      [
+        "+\\",
+        false,
+        false
+      ],
+      [
+        "frac",
+        true,
+        false
+      ],
+      [
+        "{",
+        true,
+        true
+      ],
+      [
+        "1",
+        true,
+        false
+      ],
+      [
+        "}{",
+        false,
+        false
+      ],
+      [
+        "4",
+        true,
+        false
+      ],
+      [
+        "}$",
+        false,
+        false
+      ],
+      [
+        ".Ċ",
+        false,
+        false
+      ],
+      [
+        "</",
+        true,
+        true
+      ],
+      [
+        "question",
+        true,
+        true
+      ],
+      [
+        ">ĊĊ",
+        false,
+        false
+      ],
+      [
+        "\\",
+        true,
+        true
+      ],
+      [
+        "boxed",
+        true,
+        true
+      ],
+      [
+        "{\\",
+        false,
+        false
+      ],
+      [
+        "frac",
+        true,
+        false
+      ],
+      [
+        "{",
+        true,
+        true
+      ],
+      [
+        "3",
+        true,
+        false
+      ],
+      [
+        "}{",
+        false,
+        false
+      ],
+      [
+        "4",
+        true,
+        false
+      ],
+      [
+        "}}",
+        false,
+        false
+      ]
+    ]
+  ]
+}

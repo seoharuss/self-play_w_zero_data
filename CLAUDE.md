@@ -1,8 +1,12 @@
 # R-Palette
 
-Research repo. `R-Zero/`, `R-Quest/` and `R-Diverse/` are baselines for the paper's comparison; `R-Palette-Ours/` (our method) is not in the repo yet. Baseline numbers go into the paper, so a change that alters training behaviour is a research decision, not a cleanup.
+**You are the owner and long-term maintainer of this codebase, and its design is up to you.**
 
-Read `audit/REPORT.md` and `audit/REPORT_FINAL.md` (Korean) before changing R-Zero or R-Quest. The first lists every known difference from the papers and official code and what was measured; the second is the final audit, which also records the grader change and the script simplification made after the first. Where they disagree, the final one is current. `audit/REPORT_RDIVERSE.md` (Korean) is the same for R-Diverse: the paper against its supplementary code, the measurements, the decisions and the reviews; `R-Diverse/README.md` is its current state.
+Research repo. `R-Zero/`, `R-Quest/`, `R-Diverse/` and `Vocab-Dropout/` are baselines for the paper's comparison; `R-Palette-Ours/` (our method) is not in the repo yet. Baseline numbers go into the paper, so a change that alters training behaviour is a research decision, not a cleanup.
+
+Read `audit/REPORT.md` and `audit/REPORT_FINAL.md` (Korean) before changing R-Zero or R-Quest. The first lists every known difference from the papers and official code and what was measured; the second is the final audit, which also records the grader change and the script simplification made after the first. Where they disagree, the final one is current. `audit/REPORT_RDIVERSE.md` (Korean) is the same for R-Diverse: the paper against its supplementary code, the measurements, the decisions and the reviews; `R-Diverse/README.md` is its current state. `audit/REPORT_VOCABDROPOUT.md` (Korean) and `Vocab-Dropout/README.md` are the same pair for Vocab-Dropout.
+
+**Vocab-Dropout is implemented and reviewed but not yet smoke-tested in its final form: `Vocab-Dropout/TODO.md` lists what is left before a full run. Start there when resuming it.**
 
 ## Environment (this server, 4x B200)
 
@@ -22,9 +26,10 @@ export OUT_ROOT=/home/mlilab/rpalette_env/outputs/<run> CKPT_ROOT=/home/mlilab/r
 SMOKE=1 bash R-Zero/launchers/launch_rzero_4b.sh      # about 18 min per iteration on this server
 SMOKE=1 bash R-Quest/launchers/launch_rquest_4b.sh
 SMOKE=1 RZERO_SMOKE_NITER=2 bash R-Diverse/launchers/launch_rdiverse_4b.sh   # memory and replay first act in iteration 2
+SMOKE=1 RZERO_SMOKE_NITER=2 RZERO_SMOKE_CHAL_STEPS=2 RZERO_SMOKE_NUM_Q=2048 bash Vocab-Dropout/launchers/launch_vd_4b.sh   # see Vocab-Dropout/TODO.md
 bash R-Zero/launchers/launch_rzero_4b.sh              # full run, 10 iterations: ask the user first
 bash R-Zero/evaluate/run_solver_eval.sh <hf checkpoint> <new out_dir>
-cd R-Zero && python -m pytest -q tests -p no:cacheprovider   # same in R-Quest and R-Diverse; CPU only, about 90 s
+cd R-Zero && python -m pytest -q tests -p no:cacheprovider   # same in R-Quest, R-Diverse and Vocab-Dropout; CPU only, about 90 s
 ```
 
 - Use a new `CKPT_ROOT` and `OUT_ROOT` per run. A rerun skips every stage whose export exists and does not compare settings.
@@ -32,7 +37,7 @@ cd R-Zero && python -m pytest -q tests -p no:cacheprovider   # same in R-Quest a
 - `RZERO_EXTRA_HYDRA` appends Hydra overrides (one per line) to both trainers; a later duplicate key wins. It must not set the step count.
 - Between stages `cleanup_between_phases.sh` kills every process of this account that holds a CUDA context on GPUs 0-3, whatever started it. Never run it, or anything that calls it, while another job uses those GPUs. Its test replaces `nvidia-smi` with a bash function and checks that before it runs.
 - Layout: `env_prelude.sh` (environment, GPU layout, helpers), `grpo_stage.sh` (the trainer call and the HF export, shared by `challenger_train.sh` and `solver_train.sh`), `reward/prompts.py` (the one definition of the prompts and of the solver's answer sampling).
-- Files that are identical in `R-Zero/` and `R-Quest/` (check with `diff -rq`) must stay identical: fix both. `R-Diverse/` shares every file with `R-Zero/` except the ones `R-Diverse/tests/test_sam_map.py` lists, and that test fails when a shared file drifts.
+- Files that are identical in `R-Zero/` and `R-Quest/` (check with `diff -rq`) must stay identical: fix both. `R-Diverse/` shares every file with `R-Zero/` except the ones `R-Diverse/tests/test_sam_map.py` lists, and that test fails when a shared file drifts. `Vocab-Dropout/` does the same with `tests/test_vocab_mask.py`.
 - R-Diverse keeps its memory bank in `<CKPT_ROOT>/rdiverse_memory_<tag>/iter<N>.npz`. Iteration t needs the files of 1..t-1, so they go with the exports when a run is moved or resumed.
 
 ## Facts established by the audits (2026-11-11 and 2026-11-12)
@@ -69,6 +74,17 @@ Details and evidence are in `audit/REPORT_RDIVERSE.md`; `R-Diverse/README.md` de
 - In a Challenger reward step SAM runs on GPUs 2,3 beside the solver's answer servers (code model at 0.15 of the GPU, then the embedder, as separate processes); after the filter it runs on all 4 GPUs. Measured: 60 code-model start-ups beside a generating server succeeded, the solver's answers took about 9 s longer, memory peaked at 156 of 179 GiB.
 - A 3-iteration smoke passed, and `audit/tools/check_rdiverse_rewards.py` recomputed every logged reward and solver dataset from the logs. No full-length iteration has been run: the distribution of `p_map` against other iterations' questions and the time per iteration (estimated 2 h 25 min) are not measured.
 - Decisions made by the user on 2026-11-12 (D1-D6 in the report): reward `min(s, 1-s) - r_rep - p_map` without clamp (paper Eq. 11, not R-Zero's form); `-1 - 1/n` for a format failure, which is not sent to the code model; `-10` when the code model returns no solver; `r_rep` over all n rollouts; the memory bank holds the questions of the solver's data band [0.25, 0.75]; replay is 30% of the solver data, uniform over earlier iterations, seeded by the iteration, and a short memory gives what it has with a warning; 10 iterations; no general-reasoning benchmarks.
+
+## Vocab-Dropout (added 2026-11-13)
+
+Details and evidence are in `audit/REPORT_VOCABDROPOUT.md`; `Vocab-Dropout/README.md` describes the code and `Vocab-Dropout/TODO.md` what is left.
+
+- The method (arXiv 2604.03472, official code `ARC-ASU/vocab_dropout` @ `5d6b4cf`) is the official R-Zero code plus a mask on the Challenger's sampling: each token id is kept with probability alpha, a new mask per batch, applied through vLLM's `allowed_token_ids` in training rollouts and in question generation. So `Vocab-Dropout/` is `R-Zero/` plus the mask in those two places, and every other file is R-Zero's. The Challenger stage's resolved config differs from R-Zero's in the two `rollout.agent` keys; the Solver stage's is the same.
+- verl is not patched: `rollout/vd_agent_loop.py` is a custom agent loop registered through verl's own `agent_loop_config_path`, and a rollout's mask is named in its row of the Challenger's prompt parquet. The mask needs no model and no GPU memory.
+- Decisions made by the user (2026-11-12 and 13; N1-N6 in the report): alpha 0.85 for 4B and 0.75 for 8B; only the main method; the Solver's label stays R-Zero's majority vote, not the Challenger's `\boxed{}` answer the paper uses (measured: that answer equals none of the Solver's 10 answers for 63% of the questions that become Solver data); one mask per training step and per 256 generated questions; mask seeds that never repeat within a run (the official code repeats the same 6 masks in every iteration); the official code's 58 protected ids; R-Zero's question-generation prompt (the official code generates Solver questions with a different, word-problem prompt than the paper states).
+- Measured on Qwen3-4B-Base: the strict format check passes 36.1% of responses without a mask, 30.2% at alpha 0.85 and 26.3% at 0.75; a mask that blocks the token `>\n\n` (15% of masks) passes 19%. Responses reaching the 4096-token cap go from 12.7% to about 17% and 26%. vLLM 0.11.0 enforces the mask (0 tokens outside it in 4.3 million generated).
+- Several masked vLLM engines started without a thread limit contend on the CPU (each request writes about 129,000 ids into a mask table), so question generation sets `OMP_NUM_THREADS=8`.
+- The untrusted clone at `/home/mlilab/vocab_dropout` is read, never imported or run: the mask's construction is retyped in `rollout/vocab_mask.py` and in `audit/tools/measure_vocab_mask.py`.
 
 ## Decisions (made by the user on 2026-11-11, after reading the audit)
 

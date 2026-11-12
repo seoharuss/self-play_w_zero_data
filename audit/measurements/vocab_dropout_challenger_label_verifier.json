@@ -1,0 +1,29 @@
+{
+  "filtered_rows_per_dir": {
+    "/home/mlilab/rpalette_env/outputs/final_head_smoke_rzero/iter1_smoke": 130,
+    "/home/mlilab/rpalette_env/outputs/final_pre_smoke_rzero/iter1_smoke": 136,
+    "/home/mlilab/rpalette_env/outputs/final_post_smoke3_rzero/iter1_smoke": 122,
+    "/home/mlilab/rpalette_env/outputs/final_post_smoke3_rzero/iter2_smoke": 121,
+    "/home/mlilab/rpalette_env/outputs/final_post_smoke3_rzero/iter3_smoke": 122,
+    "/home/mlilab/rpalette_env/outputs/rdiverse_smoke1/rdiverse_iter1_smoke": 124,
+    "/home/mlilab/rpalette_env/outputs/rdiverse_smoke1/rdiverse_iter2_smoke": 160,
+    "/home/mlilab/rpalette_env/outputs/rdiverse_smoke1/rdiverse_iter3_smoke": 0,
+    "/home/mlilab/rpalette_env/outputs/rdiverse_smoke2/rdiverse_iter1_smoke": 117,
+    "/home/mlilab/rpalette_env/outputs/rdiverse_smoke2/rdiverse_iter2_smoke": 154,
+    "/home/mlilab/rpalette_env/outputs/rdiverse_smoke2/rdiverse_iter3_smoke": 153
+  },
+  "comparison": "CoSineVerifier, as the solver reward",
+  "compared_pairs": 3570,
+  "filtered_rows": 1339,
+  "rows_in_band": 902,
+  "rows_kept_for_solver": 651,
+  "band": [
+    0.25,
+    0.75
+  ],
+  "challenger_answer_is_majority_answer": 0.2243,
+  "challenger_answer_matches_some_solver_answer": 0.3671,
+  "challenger_answer_matches_only_minority_answers": 0.1429,
+  "challenger_answer_matches_no_solver_answer": 0.6329,
+  "mean_share_of_solver_answers_equal_to_challenger": 0.1441
+}

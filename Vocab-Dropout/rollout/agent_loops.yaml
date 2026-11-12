@@ -1,0 +1,4 @@
+# actor_rollout_ref.rollout.agent.agent_loop_config_path of the challenger stage. The module is
+# found through PYTHONPATH, which challenger_train.sh extends with this directory.
+- name: vocab_dropout_agent
+  _target_: vd_agent_loop.VocabDropoutAgentLoop

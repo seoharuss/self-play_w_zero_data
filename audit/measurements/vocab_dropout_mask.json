@@ -1,0 +1,345 @@
+[
+  {
+    "model": "Qwen/Qwen3-4B-Base",
+    "alpha": 1.0,
+    "protect": "none",
+    "n": 1024,
+    "mask_batch": 256,
+    "allowed_ids_per_mask": [],
+    "generation_secs": 141.0,
+    "output_tokens_total": 860637,
+    "tokens_per_sec": 6104.1,
+    "strict_format_pass": 0.3613,
+    "strict_format_pass_per_mask": [
+      0.3164,
+      0.332,
+      0.3789,
+      0.418
+    ],
+    "official_format_pass": 0.5977,
+    "hit_4096_cap": 0.127,
+    "tokens_median": 150.5,
+    "tokens_mean": 840.5,
+    "distinct_questions_among_pass": 370,
+    "question_words_mean_among_pass": 48.1,
+    "note": "4 runs at once, one GPU each"
+  },
+  {
+    "model": "Qwen/Qwen3-4B-Base",
+    "alpha": 0.85,
+    "protect": "official",
+    "n": 1024,
+    "mask_batch": 256,
+    "allowed_ids_per_mask": [
+      129054,
+      128894,
+      128630,
+      128864
+    ],
+    "generation_secs": 301.9,
+    "output_tokens_total": 1100454,
+    "tokens_per_sec": 3645.2,
+    "strict_format_pass": 0.3076,
+    "strict_format_pass_per_mask": [
+      0.3164,
+      0.2852,
+      0.3594,
+      0.2695
+    ],
+    "official_format_pass": 0.5127,
+    "hit_4096_cap": 0.1865,
+    "tokens_median": 214.5,
+    "tokens_mean": 1074.7,
+    "distinct_questions_among_pass": 315,
+    "question_words_mean_among_pass": 63.9,
+    "note": "4 runs at once, one GPU each"
+  },
+  {
+    "model": "Qwen/Qwen3-4B-Base",
+    "alpha": 0.75,
+    "protect": "official",
+    "n": 1024,
+    "mask_batch": 256,
+    "allowed_ids_per_mask": [
+      113658,
+      113761,
+      113695,
+      113772
+    ],
+    "generation_secs": 346.0,
+    "output_tokens_total": 1375638,
+    "tokens_per_sec": 3975.6,
+    "strict_format_pass": 0.2627,
+    "strict_format_pass_per_mask": [
+      0.2812,
+      0.3164,
+      0.2188,
+      0.2344
+    ],
+    "official_format_pass": 0.4502,
+    "hit_4096_cap": 0.2598,
+    "tokens_median": 238.0,
+    "tokens_mean": 1343.4,
+    "distinct_questions_among_pass": 269,
+    "question_words_mean_among_pass": 61.4,
+    "note": "4 runs at once, one GPU each"
+  },
+  {
+    "model": "Qwen/Qwen3-4B-Base",
+    "alpha": 0.85,
+    "protect": "minimal",
+    "n": 1024,
+    "mask_batch": 256,
+    "allowed_ids_per_mask": [
+      129050,
+      128887,
+      128625,
+      128861
+    ],
+    "generation_secs": 298.3,
+    "output_tokens_total": 1048967,
+    "tokens_per_sec": 3517.1,
+    "strict_format_pass": 0.2764,
+    "strict_format_pass_per_mask": [
+      0.2656,
+      0.2266,
+      0.3398,
+      0.2734
+    ],
+    "official_format_pass": 0.458,
+    "hit_4096_cap": 0.1807,
+    "tokens_median": 218.0,
+    "tokens_mean": 1024.4,
+    "distinct_questions_among_pass": 283,
+    "question_words_mean_among_pass": 59.7,
+    "note": "4 runs at once, one GPU each"
+  },
+  {
+    "model": "Qwen/Qwen3-4B-Base",
+    "alpha": 0.85,
+    "protect": "official",
+    "n": 256,
+    "mask_batch": 64,
+    "allowed_ids_per_mask": [
+      129054,
+      128894,
+      128630,
+      128864
+    ],
+    "generated_tokens_outside_mask": 0,
+    "generation_secs": 56.2,
+    "output_tokens_total": 250721,
+    "tokens_per_sec": 4459.0,
+    "strict_format_pass": 0.3438,
+    "strict_format_pass_per_mask": [
+      0.3594,
+      0.3906,
+      0.375,
+      0.25
+    ],
+    "official_format_pass": 0.5391,
+    "hit_4096_cap": 0.168,
+    "tokens_median": 194.5,
+    "tokens_mean": 979.4,
+    "distinct_questions_among_pass": 88,
+    "question_words_mean_among_pass": 58.0,
+    "note": "alone; masks of 64"
+  },
+  {
+    "model": "Qwen/Qwen3-4B-Base",
+    "alpha": 0.85,
+    "protect": "official",
+    "n": 256,
+    "mask_batch": 256,
+    "allowed_ids_per_mask": [
+      128935
+    ],
+    "generated_tokens_outside_mask": 0,
+    "generation_secs": 98.2,
+    "output_tokens_total": 286094,
+    "tokens_per_sec": 2912.3,
+    "strict_format_pass": 0.1914,
+    "strict_format_pass_per_mask": [
+      0.1914
+    ],
+    "official_format_pass": 0.3789,
+    "hit_4096_cap": 0.2031,
+    "tokens_median": 231.5,
+    "tokens_mean": 1117.6,
+    "distinct_questions_among_pass": 49,
+    "question_words_mean_among_pass": 45.2,
+    "mask_seed": 5,
+    "note": "one mask, chosen because it blocks >\\n\\n"
+  },
+  {
+    "model": "Qwen/Qwen3-4B-Base",
+    "alpha": 0.85,
+    "protect": "official",
+    "n": 256,
+    "mask_batch": 256,
+    "allowed_ids_per_mask": [
+      128690
+    ],
+    "generated_tokens_outside_mask": 0,
+    "generation_secs": 91.5,
+    "output_tokens_total": 176098,
+    "tokens_per_sec": 1925.2,
+    "strict_format_pass": 0.3516,
+    "strict_format_pass_per_mask": [
+      0.3516
+    ],
+    "official_format_pass": 0.5469,
+    "hit_4096_cap": 0.1172,
+    "tokens_median": 109.0,
+    "tokens_mean": 687.9,
+    "distinct_questions_among_pass": 90,
+    "question_words_mean_among_pass": 47.2,
+    "mask_seed": 1,
+    "note": "one mask, chosen because it blocks \\n\\n"
+  },
+  {
+    "model": "Qwen/Qwen3-4B-Base",
+    "alpha": 0.85,
+    "protect": "official",
+    "n": 256,
+    "mask_batch": 256,
+    "allowed_ids_per_mask": [
+      128903
+    ],
+    "generated_tokens_outside_mask": 0,
+    "generation_secs": 102.0,
+    "output_tokens_total": 300424,
+    "tokens_per_sec": 2944.5,
+    "strict_format_pass": 0.3711,
+    "strict_format_pass_per_mask": [
+      0.3711
+    ],
+    "official_format_pass": 0.5039,
+    "hit_4096_cap": 0.1797,
+    "tokens_median": 263.5,
+    "tokens_mean": 1173.5,
+    "distinct_questions_among_pass": 95,
+    "question_words_mean_among_pass": 69.4,
+    "mask_seed": 9,
+    "note": "one mask, chosen because it blocks }}"
+  },
+  {
+    "model": "Qwen/Qwen3-4B-Base",
+    "alpha": 0.85,
+    "protect": "official",
+    "n": 256,
+    "mask_batch": 256,
+    "allowed_ids_per_mask": [
+      128832
+    ],
+    "generated_tokens_outside_mask": 0,
+    "generation_secs": 89.9,
+    "output_tokens_total": 278005,
+    "tokens_per_sec": 3091.8,
+    "strict_format_pass": 0.1641,
+    "strict_format_pass_per_mask": [
+      0.1641
+    ],
+    "official_format_pass": 0.375,
+    "hit_4096_cap": 0.1953,
+    "tokens_median": 189.5,
+    "tokens_mean": 1086.0,
+    "distinct_questions_among_pass": 42,
+    "question_words_mean_among_pass": 68.9,
+    "mask_seed": 188,
+    "note": "one mask, chosen because it blocks >\\n\\n, \\n\\n and }}"
+  },
+  {
+    "model": "Qwen/Qwen3-4B-Base",
+    "alpha": 0.85,
+    "protect": "official",
+    "n": 1024,
+    "mask_batch": 256,
+    "allowed_ids_per_mask": [
+      129054,
+      128894,
+      128630,
+      128864
+    ],
+    "generated_tokens_outside_mask": 0,
+    "generation_secs": 176.7,
+    "output_tokens_total": 991551,
+    "tokens_per_sec": 5611.4,
+    "strict_format_pass": 0.3164,
+    "strict_format_pass_per_mask": [
+      0.3359,
+      0.3164,
+      0.3672,
+      0.2461
+    ],
+    "official_format_pass": 0.5068,
+    "hit_4096_cap": 0.167,
+    "tokens_median": 179.5,
+    "tokens_mean": 968.3,
+    "distinct_questions_among_pass": 324,
+    "question_words_mean_among_pass": 64.0,
+    "note": "3 runs at once, one GPU each: torch default threads"
+  },
+  {
+    "model": "Qwen/Qwen3-4B-Base",
+    "alpha": 0.85,
+    "protect": "official",
+    "n": 1024,
+    "mask_batch": 256,
+    "allowed_ids_per_mask": [
+      129054,
+      128894,
+      128630,
+      128864
+    ],
+    "generated_tokens_outside_mask": 0,
+    "generation_secs": 148.2,
+    "output_tokens_total": 1042964,
+    "tokens_per_sec": 7038.5,
+    "strict_format_pass": 0.2793,
+    "strict_format_pass_per_mask": [
+      0.3203,
+      0.2656,
+      0.3125,
+      0.2188
+    ],
+    "official_format_pass": 0.4844,
+    "hit_4096_cap": 0.165,
+    "tokens_median": 211.0,
+    "tokens_mean": 1018.5,
+    "distinct_questions_among_pass": 286,
+    "question_words_mean_among_pass": 65.3,
+    "note": "3 runs at once, one GPU each: OMP_NUM_THREADS=1"
+  },
+  {
+    "model": "Qwen/Qwen3-4B-Base",
+    "alpha": 0.85,
+    "protect": "official",
+    "n": 1024,
+    "mask_batch": 256,
+    "allowed_ids_per_mask": [
+      129054,
+      128894,
+      128630,
+      128864
+    ],
+    "generated_tokens_outside_mask": 0,
+    "generation_secs": 148.5,
+    "output_tokens_total": 1018235,
+    "tokens_per_sec": 6857.0,
+    "strict_format_pass": 0.3047,
+    "strict_format_pass_per_mask": [
+      0.3633,
+      0.2734,
+      0.3477,
+      0.2344
+    ],
+    "official_format_pass": 0.5166,
+    "hit_4096_cap": 0.165,
+    "tokens_median": 193.0,
+    "tokens_mean": 994.4,
+    "distinct_questions_among_pass": 312,
+    "question_words_mean_among_pass": 68.8,
+    "note": "3 runs at once, one GPU each: OMP_NUM_THREADS=8"
+  }
+]
