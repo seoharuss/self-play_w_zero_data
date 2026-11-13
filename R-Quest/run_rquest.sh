@@ -147,7 +147,7 @@ for ITER in $(seq "$START_ITER" "$NITER"); do
     echo "[run_rquest] iter $ITER done. solver=$PREV_SOLVER"
     merge_iteration "$ITER" "$CHAL_EXP" "$SOL_EXP" "$ITER_DIR" &
 
-    # --- (c) Evaluate on the 7 benchmarks, if asked -------------------------
+    # --- (c) Evaluate on the benchmarks, if asked ---------------------------
     # Off by default: evaluate the checkpoints you want afterwards instead.
     if [[ "$TAG" == "full" && "${RZERO_SKIP_PER_ITER_EVAL:-1}" != "1" ]]; then
         bash "$SCRIPT_DIR/evaluate/run_solver_eval.sh" "$PREV_SOLVER" "$OUT_ROOT/eval_${TAG}/iter${ITER}" \

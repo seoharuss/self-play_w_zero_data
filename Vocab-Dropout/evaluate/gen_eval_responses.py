@@ -4,9 +4,9 @@
 Generate a solver's responses to the benchmark parquets on one GPU, for one shard of the
 questions: those whose index % dp_total equals dp_shard.
 
-  - AMC and AIME: 32 samples at temperature 0.6, for mean@32
-  - the others:   greedy
-  - 4096 new tokens, the solver's system prompt, the question as the user message
+  - benchmarks.SAMPLES[dataset] sampled responses per question, for mean@k
+  - temperature and the limit on new tokens from benchmarks.py, for every dataset
+  - the solver's system prompt, the question as the user message
 
 Output: <out_dir>/<dataset>.shard<i>of<n>.jsonl, one record per (question, sample):
   {"data_source", "question", "ground_truth", "sample_idx", "raw"}
@@ -23,12 +23,17 @@ import pandas as pd
 import vllm
 from transformers import AutoTokenizer
 
+from benchmarks import MAX_TOKENS, SAMPLES, TEMPERATURE
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from reward.prompts import render, solver_chat  # noqa: E402
 
-SAMPLING_DATASETS = {"amc23", "aime24", "aime25"}
-N_SAMPLES = 32
-MAX_TOKENS = 4096
+# Room for the prompt in the engine's context. The longest benchmark prompt is 1,281 tokens.
+MAX_PROMPT_TOKENS = 4096
+
+
+def sampling_params(dataset: str, eos_token_id: int) -> vllm.SamplingParams:
+    return vllm.SamplingParams(n=SAMPLES[dataset], temperature=TEMPERATURE, max_tokens=MAX_TOKENS, stop_token_ids=[eos_token_id])
 
 
 def main() -> None:
@@ -44,8 +49,10 @@ def main() -> None:
 
     os.makedirs(args.out_dir, exist_ok=True)
     tokenizer = AutoTokenizer.from_pretrained(args.model)
-    # max_model_len bounds the KV cache; it must hold the longest prompt plus MAX_TOKENS.
-    model = vllm.LLM(model=args.model, tokenizer=args.model, dtype="bfloat16", max_model_len=8192, gpu_memory_utilization=0.9)
+    # vLLM ends a response where prompt and response together reach max_model_len.
+    model = vllm.LLM(
+        model=args.model, tokenizer=args.model, dtype="bfloat16", max_model_len=MAX_PROMPT_TOKENS + MAX_TOKENS, gpu_memory_utilization=0.9
+    )
 
     for ds in args.datasets:
         out_path = os.path.join(args.out_dir, f"{ds}.shard{args.dp_shard}of{args.dp_total}.jsonl")
@@ -63,13 +70,13 @@ def main() -> None:
             for i, (_, row) in enumerate(df.iterrows())
             if i % args.dp_total == args.dp_shard
         ]
-        if ds in SAMPLING_DATASETS:
-            sampling = {"temperature": 0.6, "top_p": 1.0, "n": N_SAMPLES}
-        else:
-            sampling = {"temperature": 0.0, "top_p": 1.0, "n": 1}
-        sp = vllm.SamplingParams(max_tokens=MAX_TOKENS, stop_token_ids=[tokenizer.eos_token_id], **sampling)
-        print(f"{tag} {ds}: {len(recs)} questions of {len(df)}, {sampling}", flush=True)
-        responses = model.generate(render(tokenizer, [solver_chat(r["question"]) for r in recs]), sampling_params=sp, use_tqdm=True)
+        sp = sampling_params(ds, tokenizer.eos_token_id)
+        print(f"{tag} {ds}: {len(recs)} questions of {len(df)}, n={sp.n} temperature={sp.temperature} max_tokens={sp.max_tokens}", flush=True)
+        prompts = render(tokenizer, [solver_chat(r["question"]) for r in recs])
+        longest = max(len(ids) for ids in tokenizer(prompts, add_special_tokens=False)["input_ids"])
+        if longest > MAX_PROMPT_TOKENS:
+            raise ValueError(f"{ds}: a prompt of {longest} tokens leaves its responses fewer than {MAX_TOKENS}; raise MAX_PROMPT_TOKENS")
+        responses = model.generate(prompts, sampling_params=sp, use_tqdm=True)
 
         # Written under a temporary name: a shard cut off by a kill must not be taken for a
         # finished one on the rerun.

@@ -1,9 +1,9 @@
 #!/bin/bash
-# Evaluate a solver on the 7 math benchmarks, on 4 GPUs.
+# Evaluate a solver on the math benchmarks of benchmarks.py, on 4 GPUs.
 #
 # Usage: bash run_solver_eval.sh <solver_model_path> <out_dir>
 #
-#   1. gen_eval_responses.py, one process per GPU: each answers, for all 7 datasets, the
+#   1. gen_eval_responses.py, one process per GPU: each answers, for every dataset, the
 #      questions whose index % 4 is its shard. Merged into <out_dir>/responses/<ds>.jsonl.
 #   2. grade_responses.py: math_verify first, then CoSineVerifier-Tool-4B on the answers
 #      it rejects. Writes <out_dir>/grades/<ds>.jsonl and <out_dir>/summary.json.
@@ -19,7 +19,7 @@ source "$SCRIPT_DIR/../env_prelude.sh"
 MODEL=${1:?"solver model path required"}
 OUT_DIR=${2:?"out_dir required"}
 DATA_DIR=${DATA_DIR:-$SCRIPT_DIR/../benchmarks/data}
-DATASETS="math500 minervamath olympiadbench gsm8k amc23 aime24 aime25"
+DATASETS=$(python "$SCRIPT_DIR/benchmarks.py")
 RESP_DIR="$OUT_DIR/responses"
 LOG_DIR="$RESP_DIR/logs"
 mkdir -p "$LOG_DIR" "$OUT_DIR/grades"
@@ -36,10 +36,11 @@ DPT=${SOLV_DP_TOTAL:-4}
 echo "[run_solver_eval] model=$MODEL out_dir=$OUT_DIR gpus=${EVAL_GPU_ARR[*]} dp_total=$DPT"
 
 # Existing responses are reused, so that an interrupted evaluation can continue. A
-# directory holding another model's responses, or another subsample's, must not be
-# reused: they would be graded and reported under this model's name.
+# directory holding another model's responses, another subsample's, or responses sampled
+# under other settings must not be reused: they would be graded and reported as this
+# evaluation's.
 EVAL_STAMP="$RESP_DIR/.eval_source"
-EVAL_SOURCE="model=$MODEL dp_total=$DPT"
+EVAL_SOURCE="model=$MODEL dp_total=$DPT $(python "$SCRIPT_DIR/benchmarks.py" settings)"
 if [[ -f "$EVAL_STAMP" ]]; then
     if [[ "$(cat "$EVAL_STAMP")" != "$EVAL_SOURCE" ]]; then
         echo "[run_solver_eval] FATAL: $RESP_DIR holds responses for '$(cat "$EVAL_STAMP")', not '$EVAL_SOURCE'." >&2

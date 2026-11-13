@@ -119,7 +119,7 @@ Kept the same as `../R-Zero`, for the comparison:
 | Solver reward | 0.9 x correct + 0.1 x `<think>` format | 0/1 |
 | Solver max prompt | 2048 | 4096 |
 | Iterations | 5 | 10 |
-| Evaluation | 10 benchmarks, GPT-4o recheck | the 7 math benchmarks, as in R-Zero |
+| Evaluation | 10 benchmarks, GPT-4o recheck | the 12 math benchmarks, as in R-Zero |
 
 Chosen for the R-Diverse components:
 

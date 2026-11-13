@@ -186,7 +186,7 @@ official VD와 다르게 두는 값입니다. "여기" 열은 모두 R-Zero 포�
 | Solver의 group 크기 | 5 | 5 |
 | iteration 수 | 5 | 10 |
 | GPU | H200 2장 | Challenger는 GPU 0, 1, reward는 GPU 2, 3. Solver는 4장 |
-| 평가 | 6개 benchmark, temperature 0.7, `math_verify` | 수학 7개, `math_verify` 후 CoSineVerifier |
+| 평가 | 6개 benchmark, temperature 0.7, `math_verify` | 수학 12개, temperature 1.0의 mean@16 또는 mean@64, `math_verify` 후 CoSineVerifier (2026-11-13에 변경, `REPORT_FINAL.md` 10절) |
 | 학습 framework | EasyR1 계열 fork, vLLM 0.9.1 | verl `accb1a07` + patch, vLLM 0.11.0 |
 
 VD 고유 부분으로 논문이나 official code의 값을 그대로 두는 것: `allowed_token_ids`로 거는 hard mask, α(4B 0.85, 8B 0.75, 결정), Challenger 학습 rollout과 질문 생성 양쪽에 적용, log-probability는 전체 어휘, 보호 토큰 집합, 질문 생성의 마스크 단위 256개.

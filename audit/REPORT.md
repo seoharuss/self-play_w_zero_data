@@ -6,6 +6,7 @@
 - 대조한 자료: R-Zero 논문(arXiv 2508.05004, ICLR 2026 판), 공식 R-Zero 코드(`Chengsong-Huang/R-Zero` @ `5699329`), R-Quest 논문(arXiv 2610.04299), 공식 R-Quest 코드(`JinYuanLi0012/R-Quest` @ `73e5d0e`)
 
 > **최종 감사 안내 (2026-11-11).** 이 보고서 뒤에 최종 감사를 했고 코드가 바뀌었습니다. 결과는 `audit/REPORT_FINAL.md`에 있습니다. 이 보고서에서 더는 맞지 않는 부분:
+> - 평가 생성(Z18): 2026-11-13에 benchmark 12개, temperature 1.0의 mean@16 또는 mean@64, 최대 16384 token으로 바뀌었고 greedy는 없어졌습니다(`audit/REPORT_FINAL.md` 10절).
 > - 평가 채점(Z18, M1의 파일 이름, M6, L13, L15, 7.3절의 평가 안내): CoSineVerifier 후 27B judge 방식은 없어졌고, 지금은 math_verify 후 CoSineVerifier입니다. `llm_recheck.py`, `judge_failures`, judge env는 삭제됐습니다.
 > - L3(더 큰 step 디렉터리를 export)와 L5(효과 없는 Hydra override)는 해결됐습니다.
 > - 본문의 줄 번호(`challenger_train.sh:176` 등)는 `13e57e2` 기준입니다. 학습 호출과 export는 `grpo_stage.sh`로 옮겨졌습니다.

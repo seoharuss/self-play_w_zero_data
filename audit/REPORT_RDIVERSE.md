@@ -212,7 +212,7 @@ coder는 greedy인데도 같은 질문에 다른 code를 낼 때가 있습니다
 | 최대 prompt 길이 (Solver) | 2048 | 4096 |
 | iteration 수 | 5 | 10 |
 | trainer GPU | 8장을 trainer와 reward가 번갈아 씀 | Challenger는 GPU 0, 1, reward는 GPU 2, 3. Solver는 4장 |
-| 평가 | 10개 benchmark, GPT-4o 재검 | 수학 7개, `math_verify` 후 CoSineVerifier |
+| 평가 | 10개 benchmark, GPT-4o 재검 | 수학 12개, temperature 1.0의 mean@16 또는 mean@64, `math_verify` 후 CoSineVerifier (2026-11-13에 변경, `REPORT_FINAL.md` 10절) |
 | 학습 framework | EasyR1, vLLM 0.9.1 | verl `accb1a07` + patch, vLLM 0.11.0 |
 
 논문 값을 그대로 두는 것(R-Diverse 고유): α = 1.0, β = 1.0, γ = 0.5, τ_max = 0.5, τ_mean = 0.25, ρ = 0.3, coder의 temperature 0, 군집 threshold 0.3, 평균 pooling.

@@ -12,6 +12,8 @@ Each baseline has a README (the code as it is) and an audit report in Korean (th
 | `R-Diverse/` | `audit/REPORT_RDIVERSE.md` | smoke-tested; no full-length iteration |
 | `Vocab-Dropout/` | `audit/REPORT_VOCABDROPOUT.md` | reviewed, but the final code has not run on a GPU: **start from `Vocab-Dropout/TODO.md`** |
 
+The evaluation, shared by all four, was changed on 2026-11-13 (`audit/REPORT_FINAL.md` section 10) and has not run on a GPU since: **`TODO.md` at the repo root comes first.**
+
 ## Environment (4x B200)
 
 - Install root, by convention `/home/mlilab/rpalette_env`: `bash <baseline>/setup_env.sh <root>` builds `venv/` (Python 3.12, vLLM 0.11.0, torch 2.8.0) and `verl/` (commit `accb1a07` with `patches/verl-core-rzero-fixes.patch`, installed editable), and downloads that baseline's models. It needs `uv`. R-Quest's script covers R-Zero and Vocab-Dropout; R-Diverse's adds its code model and embedder.
@@ -30,7 +32,7 @@ SMOKE=1 bash R-Quest/launchers/launch_rquest_4b.sh
 SMOKE=1 RZERO_SMOKE_NITER=2 bash R-Diverse/launchers/launch_rdiverse_4b.sh   # memory and replay first act in iteration 2
 SMOKE=1 RZERO_SMOKE_NITER=2 RZERO_SMOKE_CHAL_STEPS=2 RZERO_SMOKE_NUM_Q=2048 bash Vocab-Dropout/launchers/launch_vd_4b.sh
 bash R-Zero/launchers/launch_rzero_4b.sh              # full run, 10 iterations, about 2 h 20 min each: ask the user first
-bash R-Zero/evaluate/run_solver_eval.sh <hf checkpoint> <new out_dir>   # 7 benchmarks, about 6 min
+bash R-Zero/evaluate/run_solver_eval.sh <hf checkpoint> <new out_dir>   # 12 benchmarks, 64,592 responses; not timed yet
 cd R-Zero && python -m pytest -q tests -p no:cacheprovider   # every baseline has this; CPU only, about 90 s
 ```
 
@@ -53,6 +55,7 @@ Decided by the user. They hold for every baseline and for R-Palette-Ours, so tha
 - `data.train_batch_size=128` and `ppo_mini_batch_size=32` in both stages; 5 Challenger and 15 Solver steps per iteration; 10 iterations.
 - Loss aggregation is verl's default (`token-mean`); weight decay 0; the export between stages is bf16.
 - The strict format check, which is stricter than the official one on purpose.
+- Evaluation: the 12 benchmarks of `evaluate/benchmarks.py`, mean@16 or mean@64 as listed there, sampled at temperature 1.0 with no `top_p` or `top_k` set, up to 16384 new tokens, the instruction as the system prompt and the question alone as the user message. No greedy decoding.
 - Answers are compared by CoSineVerifier in training. Benchmark grading takes the last `\boxed{}` of the whole response, gives it to verl's `math_verify`, and sends what that rejects to CoSineVerifier. The user rejected cutting a response where it runs on into a new subproblem, and a numeric tolerance: do not add either without asking.
 - Each baseline's README has a table of where it departs from its paper and official code. Keep it in step with the scripts.
 - R-Diverse and Vocab-Dropout: their own decisions are D1-D6 and N1-N6 in their reports. The one that departs from a paper's procedure: Vocab-Dropout trains the Solver on R-Zero's majority-vote label, not on the Challenger's `\boxed{}` answer.
@@ -60,7 +63,7 @@ Decided by the user. They hold for every baseline and for R-Palette-Ours, so tha
 ## Worth knowing before designing a new stage or reading results
 
 - A model served through `vllm serve` is capped at its `generation_config.json`'s `max_new_tokens`: 2048 for Qwen3-4B-Base and every export trained from it. Nothing here is affected, because every path passes explicit `SamplingParams`; a stage that serves a model over the OpenAI API would be.
-- Minerva has 69 questions in a "Subproblem k" format. The base model answers the one asked and then writes further subproblems up to the 4096-token limit, so its last box answers a question nobody asked. Trained solvers stop sooner, so part of any gain over the base model on Minerva is this.
+- Minerva has 69 questions in a "Subproblem k" format. Decoded greedily with a 4096-token limit, the base model answered the one asked and then wrote further subproblems up to the limit, so its last box answered a question nobody asked. Trained solvers stop sooner, so part of any gain over the base model on Minerva is this. Not measured again under the sampled evaluation and its 16384-token limit.
 - The 8B launchers have never been run.
 
 ## Working rules

@@ -101,7 +101,7 @@ Kept the same as `../R-Zero`, for the comparison:
 | Solver label | the Challenger's answer | the Challenger's answer | the Solver's majority answer |
 | Solver reward | 0/1 | 0.9 x correct + 0.1 x `<think>` format | 0/1 |
 | Iterations | 5 | 5 | 10 |
-| Evaluation | 6 benchmarks, temperature 0.7, `math_verify` | | the 7 math benchmarks, as in R-Zero |
+| Evaluation | 6 benchmarks, temperature 0.7, `math_verify` | | the 12 math benchmarks, as in R-Zero |
 
 Chosen for the mask:
 

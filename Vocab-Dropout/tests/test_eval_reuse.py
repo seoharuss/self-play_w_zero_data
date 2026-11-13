@@ -1,6 +1,7 @@
 """run_solver_eval.sh reuses responses that already exist in <out_dir>, so it must refuse
-a directory that holds another model's responses or another subsample's. Both checks
-happen before any model is loaded, so no GPU is needed here."""
+a directory that holds another model's responses, another subsample's, or responses
+sampled under other settings. The checks happen before any model is loaded, so no GPU is
+needed here."""
 
 import os
 import subprocess
@@ -38,6 +39,17 @@ def test_refuses_another_subsample(tmp_path):
     done = _run(tmp_path, "/ckpt/iter1")
     assert done.returncode == 1
     assert "dp_total=100" in done.stderr
+
+
+def test_refuses_responses_sampled_under_other_settings(tmp_path):
+    # As left by an evaluation from before the settings were recorded: greedy responses.
+    resp = tmp_path / "responses"
+    resp.mkdir()
+    (resp / ".eval_source").write_text("model=/ckpt/iter1 dp_total=4\n")
+    (resp / "math500.jsonl").write_text("{}\n")
+    done = _run(tmp_path, "/ckpt/iter1")
+    assert done.returncode == 1
+    assert "not 'model=/ckpt/iter1 dp_total=4 temperature=1.0 max_tokens=16384 n=gsm8k:16," in done.stderr
 
 
 def test_refuses_responses_of_unknown_origin(tmp_path):

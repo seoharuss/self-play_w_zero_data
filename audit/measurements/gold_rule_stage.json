@@ -1,0 +1,76 @@
+{
+ "gsm8k": {
+  "questions": 1319,
+  "wrapped": 0,
+  "bare_answer_accepted": 0,
+  "bare_answer_rejected": []
+ },
+ "math500": {
+  "questions": 500,
+  "wrapped": 0,
+  "bare_answer_accepted": 0,
+  "bare_answer_rejected": []
+ },
+ "minervamath": {
+  "questions": 272,
+  "wrapped": 0,
+  "bare_answer_accepted": 0,
+  "bare_answer_rejected": []
+ },
+ "olympiadbench": {
+  "questions": 674,
+  "wrapped": 246,
+  "bare_answer_accepted": 246,
+  "bare_answer_rejected": []
+ },
+ "imoanswerbench": {
+  "questions": 400,
+  "wrapped": 120,
+  "bare_answer_accepted": 119,
+  "bare_answer_rejected": [
+   "All prime numbers, 1, 4, and 6."
+  ]
+ },
+ "beyondaime": {
+  "questions": 100,
+  "wrapped": 0,
+  "bare_answer_accepted": 0,
+  "bare_answer_rejected": []
+ },
+ "amc23": {
+  "questions": 40,
+  "wrapped": 0,
+  "bare_answer_accepted": 0,
+  "bare_answer_rejected": []
+ },
+ "aime24": {
+  "questions": 30,
+  "wrapped": 0,
+  "bare_answer_accepted": 0,
+  "bare_answer_rejected": []
+ },
+ "aime25": {
+  "questions": 30,
+  "wrapped": 0,
+  "bare_answer_accepted": 0,
+  "bare_answer_rejected": []
+ },
+ "aime26": {
+  "questions": 30,
+  "wrapped": 0,
+  "bare_answer_accepted": 0,
+  "bare_answer_rejected": []
+ },
+ "hmmt_feb_2025": {
+  "questions": 30,
+  "wrapped": 0,
+  "bare_answer_accepted": 0,
+  "bare_answer_rejected": []
+ },
+ "hmmt_feb_2026": {
+  "questions": 33,
+  "wrapped": 0,
+  "bare_answer_accepted": 0,
+  "bare_answer_rejected": []
+ }
+}

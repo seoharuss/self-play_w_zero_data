@@ -136,20 +136,35 @@ not run and the model receives a tool error.
 bash evaluate/run_solver_eval.sh <checkpoint> <out_dir>
 ```
 
-Runs the 7 math benchmarks in `benchmarks/data` and writes `<out_dir>/summary.json`. Greedy for
-MATH-500/Minerva/OlympiadBench/GSM8K; mean@32 at temperature 0.6 for AMC/AIME. The answer is the
-last `\boxed{}` of a response, graded in two stages:
+Runs the 12 math benchmarks of `evaluate/benchmarks.py` and writes `<out_dir>/summary.json`.
+Nothing is decoded greedily: every question gets k responses sampled at temperature 1.0, with
+no `top_p`, `top_k` or other sampling parameter set, each up to 16384 new tokens. The prompt is
+the Solver's: the instruction as the system prompt and the question alone as the user message.
+A benchmark's score is the mean over all its responses, mean@k.
+
+| k | Benchmarks (questions) |
+|---|---|
+| 16 | GSM8K (1,319), MATH-500 (500), Minerva (272), OlympiadBench (674), IMO-AnswerBench v2 (400), BeyondAIME (100) |
+| 64 | AMC23 (40), AIME24 (30), AIME25 (30), AIME26 (30), HMMT Feb 2025 (30), HMMT Feb 2026 (33) |
+
+That is 3,458 questions and 64,592 responses for one checkpoint. `audit/tools/build_benchmarks.py`
+builds the parquets of AIME26, the two HMMT sets, IMO-AnswerBench and BeyondAIME from their
+sources at pinned revisions, and names the sources and their licences.
+
+The answer is the last `\boxed{}` of a response, graded in two stages:
 
 1. verl's `math_verify` scorer, a rule-based comparison with the ground truth.
 2. Answers it rejects go to CoSineVerifier-Tool-4B, which decides.
 
 An answer the first stage accepts is final. It is rule-based, so it has its own leniencies: a
-comma-separated answer matches in any order, for example. On Qwen3-4B-Base's responses to all 7
-benchmarks it accepted 1 answer in 5,965 that CoSineVerifier and a 27B judge had both rejected.
+comma-separated answer matches in any order, for example. On the 5,965 responses of an earlier
+evaluation of Qwen3-4B-Base it accepted 1 answer that CoSineVerifier and a 27B judge had both
+rejected.
 
 A response without a `\boxed{}` is wrong. `summary.json` gives, per benchmark, how many answers
 each stage accepted, and `no_verdict`: verifications that ended without a verdict and so count
-as wrong. Use a new `<out_dir>` for every checkpoint; one that holds another model's responses is refused.
+as wrong. Use a new `<out_dir>` for every checkpoint; one that holds another model's responses,
+or responses sampled under other settings, is refused.
 
 ## wandb
 
