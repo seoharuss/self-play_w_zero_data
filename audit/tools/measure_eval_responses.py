@@ -12,6 +12,9 @@ evaluation was not graded) for every benchmark of evaluate/benchmarks.py and rep
     of P reads P*L + L*(L+1)/2 cached tokens in all, and generation on a B200 is bound by
     these reads (measure_eval_throughput.py): this share is close to their share of the time,
   * how the grades split (rule, verifier, wrong, no_boxed) and mean@k,
+  * the share of questions with any response correct, with the most frequent answer correct
+    and with all k correct: where the first two are high and the last is near zero, the
+    model has the answer and loses it sample by sample,
   * for Minerva, the same for the "Subproblem k" questions and for the rest, and the share
     of responses that go on to write a subproblem of their own (REPORT_FINAL.md, F2).
 
@@ -93,6 +96,27 @@ def summarize(records: list, prompt_tokens: dict) -> dict:
     return out
 
 
+def per_question(records: list, k: int) -> dict:
+    """Shares of questions by how their k responses were graded."""
+    by_question = collections.defaultdict(list)
+    for r in records:
+        by_question[(r["question"], str(r["ground_truth"]))].append(r)
+    any_correct = majority = all_correct = 0
+    for group in by_question.values():
+        right = [r for r in group if r["grade"] in ("rule", "verifier")]
+        answers = collections.Counter(r["pred"] for r in group if r["pred"])
+        top = answers.most_common(1)[0][0] if answers else None
+        any_correct += bool(right)
+        majority += any(r["pred"] == top for r in right)
+        all_correct += len(right) == len(group)
+    n = len(by_question)
+    return {
+        "questions_any_correct_pct": round(100.0 * any_correct / n, 1),
+        "questions_majority_correct_pct": round(100.0 * majority / n, 1),
+        "questions_all_correct_pct": round(100.0 * all_correct / n, 1),
+    }
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--out_dir", required=True, help="<out_dir> of run_solver_eval.sh")
@@ -109,12 +133,14 @@ def main() -> None:
         questions = sorted({r["question"] for r in records})
         prompts = render(tokenizer, [solver_chat(q) for q in questions])
         prompt_tokens = dict(zip(questions, map(len, tokenizer(prompts, add_special_tokens=False)["input_ids"])))
-        per_question = collections.Counter((r["question"], str(r["ground_truth"])) for r in records)
+        counts = collections.Counter((r["question"], str(r["ground_truth"])) for r in records)
         s = summarize(records, prompt_tokens)
         s["k"] = k
         # Two rows of a benchmark with the same question and answer would show as one of 2k.
         s["questions"] = sum(r["sample_idx"] == 0 for r in records)
-        s["k_as_planned"] = len(records) == s["questions"] * k and all(c % k == 0 for c in per_question.values())
+        s["k_as_planned"] = len(records) == s["questions"] * k and all(c % k == 0 for c in counts.values())
+        if "grade" in records[0]:
+            s.update(per_question(records, k))
         if ds == "minervamath":
             for name, flag in (("subproblem", True), ("other", False)):
                 part = [r for r in records if ("Subproblem" in r["question"]) is flag]
@@ -130,6 +156,7 @@ def main() -> None:
         )
         if "mean_pct" in s:
             line += f" mean@{k}={s['mean_pct']}% " + " ".join(f"{g}={s[g]}" for g in GRADES)
+            line += f" questions any/majority/all correct={s['questions_any_correct_pct']}/{s['questions_majority_correct_pct']}/{s['questions_all_correct_pct']}%"
         print(line, flush=True)
 
     total = sum(s["tokens_total"] for s in result["datasets"].values())

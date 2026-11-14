@@ -24,7 +24,10 @@
       "at_limit_no_boxed": 625,
       "k": 16,
       "questions": 1319,
-      "k_as_planned": true
+      "k_as_planned": true,
+      "questions_any_correct_pct": 97.7,
+      "questions_majority_correct_pct": 92.5,
+      "questions_all_correct_pct": 0.0
     },
     "math500": {
       "records": 8000,
@@ -48,7 +51,10 @@
       "at_limit_no_boxed": 122,
       "k": 16,
       "questions": 500,
-      "k_as_planned": true
+      "k_as_planned": true,
+      "questions_any_correct_pct": 89.8,
+      "questions_majority_correct_pct": 78.8,
+      "questions_all_correct_pct": 0.0
     },
     "minervamath": {
       "records": 4352,
@@ -73,6 +79,9 @@
       "k": 16,
       "questions": 272,
       "k_as_planned": true,
+      "questions_any_correct_pct": 69.1,
+      "questions_majority_correct_pct": 45.2,
+      "questions_all_correct_pct": 0.0,
       "subproblem": {
         "records": 1104,
         "tokens_mean": 2484.7,
@@ -140,7 +149,10 @@
       "at_limit_no_boxed": 143,
       "k": 16,
       "questions": 674,
-      "k_as_planned": true
+      "k_as_planned": true,
+      "questions_any_correct_pct": 63.5,
+      "questions_majority_correct_pct": 43.9,
+      "questions_all_correct_pct": 0.0
     },
     "imoanswerbench": {
       "records": 6400,
@@ -164,7 +176,10 @@
       "at_limit_no_boxed": 104,
       "k": 16,
       "questions": 400,
-      "k_as_planned": true
+      "k_as_planned": true,
+      "questions_any_correct_pct": 32.8,
+      "questions_majority_correct_pct": 10.5,
+      "questions_all_correct_pct": 0.0
     },
     "beyondaime": {
       "records": 1600,
@@ -188,7 +203,10 @@
       "at_limit_no_boxed": 23,
       "k": 16,
       "questions": 100,
-      "k_as_planned": true
+      "k_as_planned": true,
+      "questions_any_correct_pct": 18.0,
+      "questions_majority_correct_pct": 3.0,
+      "questions_all_correct_pct": 0.0
     },
     "amc23": {
       "records": 2560,
@@ -212,7 +230,10 @@
       "at_limit_no_boxed": 26,
       "k": 64,
       "questions": 40,
-      "k_as_planned": true
+      "k_as_planned": true,
+      "questions_any_correct_pct": 92.5,
+      "questions_majority_correct_pct": 60.0,
+      "questions_all_correct_pct": 0.0
     },
     "aime24": {
       "records": 1920,
@@ -236,7 +257,10 @@
       "at_limit_no_boxed": 28,
       "k": 64,
       "questions": 30,
-      "k_as_planned": true
+      "k_as_planned": true,
+      "questions_any_correct_pct": 56.7,
+      "questions_majority_correct_pct": 23.3,
+      "questions_all_correct_pct": 0.0
     },
     "aime25": {
       "records": 1920,
@@ -260,7 +284,10 @@
       "at_limit_no_boxed": 23,
       "k": 64,
       "questions": 30,
-      "k_as_planned": true
+      "k_as_planned": true,
+      "questions_any_correct_pct": 40.0,
+      "questions_majority_correct_pct": 16.7,
+      "questions_all_correct_pct": 0.0
     },
     "aime26": {
       "records": 1920,
@@ -284,7 +311,10 @@
       "at_limit_no_boxed": 22,
       "k": 64,
       "questions": 30,
-      "k_as_planned": true
+      "k_as_planned": true,
+      "questions_any_correct_pct": 30.0,
+      "questions_majority_correct_pct": 10.0,
+      "questions_all_correct_pct": 0.0
     },
     "hmmt_feb_2025": {
       "records": 1920,
@@ -308,7 +338,10 @@
       "at_limit_no_boxed": 26,
       "k": 64,
       "questions": 30,
-      "k_as_planned": true
+      "k_as_planned": true,
+      "questions_any_correct_pct": 23.3,
+      "questions_majority_correct_pct": 0.0,
+      "questions_all_correct_pct": 0.0
     },
     "hmmt_feb_2026": {
       "records": 2112,
@@ -332,7 +365,10 @@
       "at_limit_no_boxed": 27,
       "k": 64,
       "questions": 33,
-      "k_as_planned": true
+      "k_as_planned": true,
+      "questions_any_correct_pct": 18.2,
+      "questions_majority_correct_pct": 3.0,
+      "questions_all_correct_pct": 0.0
     }
   },
   "total": {
