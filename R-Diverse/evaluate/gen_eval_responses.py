@@ -9,7 +9,9 @@ questions: those whose index % dp_total equals dp_shard.
   - the solver's system prompt, the question as the user message
 
 Output: <out_dir>/<dataset>.shard<i>of<n>.jsonl, one record per (question, sample):
-  {"data_source", "question", "ground_truth", "sample_idx", "raw"}
+  {"data_source", "question", "ground_truth", "sample_idx", "raw", "tokens", "finish_reason"}
+`tokens` is the engine's count of generated tokens and `finish_reason` is "length" for a
+response that ran to the limit: tokenizing `raw` again does not give either back.
 """
 
 from __future__ import annotations
@@ -50,8 +52,16 @@ def main() -> None:
     os.makedirs(args.out_dir, exist_ok=True)
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     # vLLM ends a response where prompt and response together reach max_model_len.
+    # The statistics are on so that the log shows KV cache usage and waiting requests: vLLM
+    # preempts without a log line. No engine setting is tuned here because none measured
+    # mattered: generation is bound by reading the KV cache (REPORT_FINAL.md, 10.5).
     model = vllm.LLM(
-        model=args.model, tokenizer=args.model, dtype="bfloat16", max_model_len=MAX_PROMPT_TOKENS + MAX_TOKENS, gpu_memory_utilization=0.9
+        model=args.model,
+        tokenizer=args.model,
+        dtype="bfloat16",
+        max_model_len=MAX_PROMPT_TOKENS + MAX_TOKENS,
+        gpu_memory_utilization=0.9,
+        disable_log_stats=False,
     )
 
     for ds in args.datasets:
@@ -83,9 +93,11 @@ def main() -> None:
         with open(out_path + ".tmp", "w") as fh:
             for r, resp in zip(recs, responses):
                 for idx, o in enumerate(resp.outputs):
-                    fh.write(json.dumps({**r, "sample_idx": idx, "raw": o.text}) + "\n")
+                    rec = {**r, "sample_idx": idx, "raw": o.text, "tokens": len(o.token_ids), "finish_reason": o.finish_reason}
+                    fh.write(json.dumps(rec) + "\n")
         os.replace(out_path + ".tmp", out_path)
-        print(f"{tag} {ds}: wrote {out_path}", flush=True)
+        preemptions = sum(m.value for m in model.get_metrics() if "preempt" in m.name)
+        print(f"{tag} {ds}: wrote {out_path} (preemptions so far: {preemptions})", flush=True)
 
 
 if __name__ == "__main__":
