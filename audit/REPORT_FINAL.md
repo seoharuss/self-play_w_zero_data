@@ -8,7 +8,7 @@
 이 보고서는 1차 보고서를 대체하지 않고 이어 씁니다. 용어(stage, training step, optimizer update, export)는 1차 보고서와 같습니다. 두 보고서가 다르게 말하는 부분은 이 보고서가 현재 상태입니다.
 
 > **평가 방식 변경 안내 (2026-11-13).** 이 보고서 뒤에 평가의 생성 방식과 benchmark 목록이 바뀌었습니다(10절). greedy는 없어졌고, 12개 benchmark를 temperature 1.0의 mean@16 또는 mean@64로 평가합니다. 채점 방식(4.1절)은 그대로입니다.
-> - 이 보고서에 있던 Qwen3-4B-Base의 benchmark 점수는 이전 방식의 값이라 지웠습니다. 새 방식의 점수는 아직 없습니다. GPU에서 다시 평가해 10.6절에 적는 것이 repo 루트 `TODO.md`의 첫 항목입니다.
+> - 이 보고서에 있던 Qwen3-4B-Base의 benchmark 점수는 이전 방식의 값이라 지웠습니다. 새 방식으로 2026-11-14에 GPU에서 평가했고, 점수는 10.6절, 확인한 내용은 10.4절, 비용은 10.5절, 결정이 필요한 것은 10.8절에 있습니다.
 > - 3절 F2, 4.2~4.4절의 측정은 이전 방식의 응답(greedy, AMC·AIME는 temperature 0.6의 32개, 최대 4096 token)에서 잰 것입니다. 채점기의 성질에 대한 근거로 남겨 두었습니다.
 
 ## 1. 결론 요약
@@ -325,20 +325,21 @@ seed가 고정돼 있어도 vLLM의 batch 구성이 실행마다 달라질 수 �
 | 평가 채점: math_verify → CoSineVerifier, 응답 전체의 마지막 box | 결정됨 (2026-11-11) |
 | 응답 자르기 규칙, 숫자 허용 오차 | 넣지 않기로 결정됨 (2026-11-11) |
 | 평가 생성: 12개 benchmark, temperature 1.0, mean@16 또는 mean@64, 최대 16384 token, greedy 없음 (10절) | 결정됨 (2026-11-13) |
-| 새 평가의 GPU 실행과 Qwen3-4B-Base 점수 | 남음 (`TODO.md`) |
+| 새 평가의 GPU 실행과 Qwen3-4B-Base 점수 | 끝남 (2026-11-14, 10.4~10.6절) |
+| 평가 시간, 상한 도달 응답, IMO-AnswerBench의 CoSineVerifier 판정 등 | 결정 필요 (10.8절) |
 | CoSineVerifier의 턴당 token 상한 1024 (F4) | 현재 값 유지. 2048로 올릴지는 결정 사항 |
 | `venv-eval`과 27B 모델 삭제 | 확인 필요 (7.4절) |
 | `audit/final`을 `main`에 합치고 push | 확인 필요. 지금은 로컬 branch에만 있음 |
 
 논문에 적어 둘 것(권고):
 
-- 채점 방식(rule 기반 후 CoSineVerifier, 마지막 box 기준)과, 이 방식에서 Minerva의 기본 모델 점수가 응답이 멈추지 않는 문제로 낮게 나온다는 점(F2). F2는 greedy와 4096 token 상한에서 본 것이므로, 지금의 평가 방식(10절)에서도 그런지는 다시 확인해야 합니다.
+- 채점 방식(rule 기반 후 CoSineVerifier, 마지막 box 기준)과, 이 방식에서 Minerva의 기본 모델 점수가 응답이 멈추지 않는 문제로 낮게 나온다는 점(F2). 지금의 평가 방식에서는 약해졌지만 남아 있습니다(10.4절).
 - 1차 보고서의 권고(stage 사이 인계가 bf16이라는 점, update 수와 loss 집계가 공식 코드와 다르다는 점)는 그대로 유효합니다.
 
 
 ## 10. 평가 방식 변경 (2026-11-13)
 
-요청에 따라 평가의 생성 방식과 benchmark 목록을 바꿨습니다. 네 baseline(`R-Zero`, `R-Quest`, `R-Diverse`, `Vocab-Dropout`)의 `evaluate/`, `benchmarks/`는 같은 파일이므로 네 곳이 함께 바뀌었습니다. **이 작업은 GPU가 없는 컨테이너에서 했습니다. 바뀐 평가는 아직 한 번도 돌지 않았고, 아래에서 "확인"이라고 적은 것은 모두 CPU에서 한 것입니다.**
+요청에 따라 평가의 생성 방식과 benchmark 목록을 바꿨습니다. 네 baseline(`R-Zero`, `R-Quest`, `R-Diverse`, `Vocab-Dropout`)의 `evaluate/`, `benchmarks/`는 같은 파일이므로 네 곳이 함께 바뀌었습니다. 10.1~10.3절과 10.7절은 GPU가 없는 컨테이너에서 한 작업이고, 10.4~10.6절과 10.8절은 2026-11-14에 4x B200에서 잰 것입니다.
 
 ### 10.1 무엇이 바뀌었나
 
@@ -402,24 +403,69 @@ seed가 고정돼 있어도 vLLM의 batch 구성이 실행마다 달라질 수 �
 - **정답 표기.** IMO-AnswerBench의 정답 120개는 `$...$`로 싸여 있거나 마침표로 끝납니다(예: `$\left\lfloor \log_{2}a\right\rfloor +1$.`). 응답은 이런 포장 없이 box에 식만 넣을 것이므로, 포장을 벗긴 식을 답으로 넣어 `math_verify`가 받아들이는지 쟀습니다. 120개 중 119개를 받아들였고, 나머지 하나는 서술형 답(`All prime numbers, 1, 4, and 6.`)입니다. 기존 OlympiadBench의 정답도 같은 형태가 246개이고 246개 모두 받아들여집니다. 그래서 정답은 원본 그대로 두었습니다. (정답을 자기 자신과 비교하는 측정은 문자열이 같으면 항상 통과하므로 의미가 없어 쓰지 않았습니다.)
 - **테스트.** `tests/test_benchmarks.py`(새 파일): benchmark 목록이 `benchmarks/data`의 parquet과 일치하는지, 문항 수, 모든 문항이 user 메시지 하나이고 지시문이 들어 있지 않은지, `SamplingParams`가 k, temperature 1.0, 16384 token이고 나머지가 vLLM 기본값인지 봅니다. `tests/test_eval_reuse.py`에 이전 방식의 응답 디렉터리를 거부하는 테스트를 더했습니다. 코드를 일부러 틀리게 고쳤을 때(sampling에 `top_p` 추가, stamp에서 설정 제거) 두 테스트가 실패하는 것을 확인했습니다. 네 baseline의 테스트 전체는 CPU에서 R-Zero 70개, R-Quest 104개(공식 checkout이 없어 skip 4개), R-Diverse 85개(skip 1개), Vocab-Dropout 78개(skip 1개)가 통과했습니다.
 
-### 10.4 GPU에서 확인해야 하는 것 (미확인)
+### 10.4 GPU에서 확인한 것 (2026-11-14)
 
-- **실행 자체.** 바뀐 `gen_eval_responses.py`와 `run_solver_eval.sh`는 GPU에서 돈 적이 없습니다.
-- **시간.** 10.5절의 값은 추정입니다.
-- **메모리.** 응답 하나가 16384 token까지 가면 KV cache를 이전의 4배까지 씁니다. 긴 응답이 한꺼번에 많아 KV cache가 모자라면 vLLM의 scheduler가 요청을 preempt하므로 느려집니다. log에 preemption 경고가 있는지 봐야 합니다.
-- **CoSineVerifier와 서술형 정답.** IMO-AnswerBench의 식이 아닌 정답은 2단계가 판정합니다. 그 판정이 믿을 만한지는 응답이 있어야 볼 수 있습니다.
-- **1단계가 여러 부분으로 된 정답의 일부만으로 통과시키는 경우(CPU 실측, 미해결).** `math_verify`는 정답 문자열의 마지막 수식을 정답으로 읽습니다. 그래서 IMO-AnswerBench의 정답 3개에서는 답의 조건 부분만 써도 통과합니다: `imo-bench-algebra-038`(정답 `all $(c,v)$ for which $c,v>1$ and …`)에 `c,v>1`, `imo-bench-number_theory-006`(정답 `$a^2 - a + 1$ ( $a \ge 2$)`, 다음 줄 `0 ($a=1$)`)에 `1`, `imo-bench-number_theory-014`(정답 `$(n^2 +3n+2, …)$ for $n \ge 1$`)에 `n \ge 1`. 1단계가 통과시킨 답은 확정이므로(4.4절) 이 답들은 정답이 됩니다. 반대로 이 문항들에 제대로 쓴 답(`a^2-a+1` 등)은 1단계에서 떨어져 CoSineVerifier가 판정합니다. 리뷰는 여러 부분으로 된 정답의 조각 59개 중 4개가 통과했다고 쟀고, 위 3건은 제가 다시 재현했습니다. 실제 응답이 이런 조각을 답으로 내는 일이 있는지는 GPU 실행 뒤에 볼 수 있습니다. 채점은 결정 사항이라 바꾸지 않았습니다.
-- **Minerva의 "Subproblem" 문항(F2).** 기본 모델이 답을 낸 뒤 멈추지 않는 현상이 temperature 1.0과 16384 token 상한에서 어떻게 되는지 모릅니다. 상한까지 쓰는 응답이 많으면 시간과 점수 모두에 영향이 있습니다.
+4% smoke 두 번과 Qwen3-4B-Base 전체 평가를 code snapshot에서 돌렸습니다. 도구는 `audit/tools/measure_eval_responses.py`, 결과는 `audit/measurements/eval_responses_qwen3_4b_base.json`입니다.
 
-### 10.5 비용 (추정)
+| 항목 | 결과 |
+|---|---|
+| 실행 | 끝까지 돌았음. dataset 12개, sampling log 48줄이 모두 계획대로(`n=16` 또는 `64`, `temperature=1.0 max_tokens=16384`), 응답 수 = 문항 × k |
+| 응답 길이 | 16384를 넘는 응답 0. 상한에 닿은 응답 1,731개(2.68%)이고 그중 정답 169개 |
+| 메모리 | OOM 없음. KV cache는 100%까지 차고 preemption이 일어남(10.5절). vLLM 0.11은 preemption을 log에 남기지 않으므로 log로는 볼 수 없음 |
+| `no_verdict` | 38건(0.06%) |
+| box 없는 응답 | 17,510개(27.1%). 64,592개 전수 확인: 전부 `no_boxed`, 0점, 채점기 호출 없음, 분모에 포함. 내역은 `\boxed` 자체가 없음 14,384, 마지막 box가 빔 2,842, 닫히지 않음 176, `{`가 없음 106, `None` 2. 1,275개는 상한에 닿은 응답 |
+| IMO-AnswerBench의 CoSineVerifier | 2단계가 통과시킨 응답 49개를 전부 읽음. **34개는 틀린 답을 통과시킨 것**(예: 정답 `$[-6,5]$`에 `3`, 정답 "m is prime or 1"에 `1, 2, 3`, 해 집합의 일부만 쓴 답). 이를 빼면 5.44% → 4.91%. 정답이 정수인 문항에서는 2단계 통과가 없음. 판단은 제가 읽은 것임 |
+| 1단계의 부분 통과 3문항 | `algebra-038`, `number_theory-006`, `number_theory-014`의 응답 48개 중 1단계 통과 0. 이번에는 일어나지 않음 |
+| Minerva "Subproblem" (F2) | 69문항 1,104개 응답: mean@16 16.85%(나머지 문항 21.77%), 상한 도달 4.08%(3.11%), 자기 subproblem을 이어 쓴 응답 363개(32.9%), 상한에 닿은 45개 중 정답 0. 현상은 남아 있으나 greedy 때처럼 대부분이 상한까지 가지는 않음 |
+| 그 밖의 CoSineVerifier 통과 | Minerva 표본 45쌍 중 3쌍이 분명히 틀림(부호, sinh→sin, 항 추가), 대부분은 반올림·단위. GSM8K 표본 35쌍은 단위·표현 차이로 문제없음 |
 
-이전 평가는 응답 5,965개에 생성 254초, 채점 약 1분이었습니다(4.2절). 응답 수는 10.8배입니다. 생성 시간이 응답 수에 비례한다고 보면 checkpoint당 약 46분이지만, token 상한이 4배이고 temperature가 높아 상한까지 쓰는 응답이 늘 수 있으므로 **이보다 더 걸릴 것으로 봐야 합니다. 측정값이 아닙니다.** 채점의 1단계는 CPU에서 3,458쌍을 9초 안에 끝내므로(실측) 문제가 되지 않고, 2단계는 같은 (문제, 답, 정답)의 판정을 한 번만 하므로 응답 수만큼 늘지는 않습니다.
+이 과정에서 고친 것(학습과 평가 설정은 그대로):
+
+- `gen_eval_responses.py`가 응답마다 engine의 `tokens`와 `finish_reason`을 기록합니다. `raw`를 다시 tokenize하면 길이가 달라집니다(3,712개 중 747개, 최대 +10,526 token).
+- 같은 파일이 engine 통계를 켜고(`disable_log_stats=False`) dataset마다 누적 preemption 수를 찍습니다.
+- `tests/test_tool_sandbox.py`가 `~/.bashrc`가 있다고 가정하던 것을 고쳤습니다.
+
+### 10.5 비용 (측정)
+
+Qwen3-4B-Base 한 checkpoint: **생성 5,974초, 채점 255초(verifier 기동 포함), 합쳐 약 104분.** 생성 token은 1.194억 개(응답당 평균 1,849)입니다. GSM8K가 42분, OlympiadBench 11.5분, MATH-500 9분, IMO-AnswerBench 8분, Minerva 7분, 나머지 7개가 각 2.5~3.5분입니다.
+
+GPU 한 장에서 GSM8K의 1/8(요청 2,640개)을 engine 설정만 바꿔 쟀습니다(`audit/tools/measure_eval_throughput.py`, `audit/measurements/eval_throughput_qwen3_4b_base.json`).
+
+| `max_num_seqs` | `gpu_memory_utilization` | KV cache (token) | token/s | preemption | 포화 구간 KV 평균 | KV 읽기 (token/s) |
+|---|---|---|---|---|---|---|
+| 1024 (기본값, 지금 설정) | 0.90 | 1,072,048 | 4,510 | 864 | 92.5% | 23.9M |
+| 1024 | 0.97 | 1,162,960 | 4,536 | 782 | 92.4% | 23.8M |
+| 512 | 0.90 | 1,092,144 | 4,443 | 1,509 | 89.7% | 23.5M |
+| 256 | 0.90 | 1,102,176 | 4,394 | 567 | 80.1% | 23.4M |
+
+- **병목은 KV cache를 읽는 속도입니다.** decoding은 step마다 실행 중인 응답의 context 전체를 읽습니다. cache가 찬 구간에서 처리량 × cache token 수 ÷ 실행 중 요청 수는 네 설정 모두 초당 2,340만~2,390만 token으로 같습니다. 그래서 처리량은 동시 실행 수와 무관하게 이 값을 평균 context 길이로 나눈 값이 됩니다.
+- **engine 설정으로 줄일 수 있는 시간은 거의 없습니다.** 전체 평가가 읽어야 하는 양(4.61×10¹¹ token)을 이 속도로 나누면 4,887초이고, 실제 생성은 5,821초(1.19배)였습니다. 위 네 설정의 차이는 3% 안이고, `gpu_memory_utilization` 0.97은 OOM 없이 돌지만 +0.6%입니다. preemption이 3배가 돼도 처리량은 같았습니다. 설정은 그대로 두었습니다.
+- **상한에 닿은 응답 2.68%가 token의 23.7%, KV 읽기의 51.1%입니다.** 읽는 양이 길이의 제곱에 비례하기 때문이고, 생성 시간의 절반가량이 여기에 쓰입니다.
+- 채점 중 verifier의 KV cache 사용은 1.9% 이하라 병목이 아닙니다.
+- CPU: engine 프로세스가 한 코어를 100% 쓰지만 GPU를 기다리는 시간이 포함되므로 병목의 근거가 아닙니다. 프로파일은 하지 않았습니다.
+- 넣지 않은 것: 작은 dataset 7개는 가장 긴 응답 하나를 기다리느라 위 하한의 1.3~1.7배가 걸립니다. 12개를 한 번에 생성하면 최대 약 400초(7%)가 줄 수 있으나 재지 않았습니다.
 
 ### 10.6 Qwen3-4B-Base의 점수
 
-이전 방식으로 잰 점수는 이 보고서에서 지웠습니다(4.2절의 표, 4.3절의 Minerva 값, 1절의 요약). `audit/measurements/`의 `eval_summary_qwen3_4b_base.json`과 `eval_summary_qwen3_4b_base_second_grading.json`도 같은 점수라 지웠습니다. 같은 폴더의 `graders_qwen3_4b_base.json`(채점기 비교의 결과 파일)에도 이전 방식의 점수가 들어 있어 요청에 따라 지웠습니다. 세 파일은 git 기록(commit `40937ad`)에 남아 있습니다.
+2026-11-14, snapshot `eval_3dba5f7_wt1`. 원본은 `audit/measurements/eval_summary_qwen3_4b_base.json`입니다. 이전 방식의 점수와 그 파일들은 지웠고 git 기록(commit `40937ad`)에 남아 있습니다.
 
-새 방식의 점수는 아직 없습니다. GPU 환경에서 `TODO.md`의 순서대로 평가를 돌린 뒤 이 절에 표로 적습니다.
+| benchmark | 응답 | mean@k (%) | `math_verify` 통과 | CoSineVerifier 통과 | box 없음 | verdict 없음 | 상한 도달 |
+|---|---|---|---|---|---|---|---|
+| GSM8K | 21,104 | 40.31 | 8,307 | 199 | 7,780 (36.9%) | 0 | 863 (4.09%) |
+| MATH-500 | 8,000 | 40.98 | 3,231 | 47 | 1,722 (21.5%) | 7 | 175 (2.19%) |
+| Minerva | 4,352 | 20.52 | 628 | 265 | 1,470 (33.8%) | 6 | 146 (3.35%) |
+| OlympiadBench | 10,784 | 22.13 | 2,282 | 105 | 2,069 (19.2%) | 8 | 183 (1.70%) |
+| IMO-AnswerBench | 6,400 | 5.44 | 299 | 49 | 1,427 (22.3%) | 12 | 133 (2.08%) |
+| BeyondAIME | 1,600 | 2.12 | 33 | 1 | 322 (20.1%) | 0 | 28 (1.75%) |
+| AMC23 | 2,560 | 24.65 | 626 | 5 | 489 (19.1%) | 0 | 42 (1.64%) |
+| AIME24 | 1,920 | 4.95 | 95 | 0 | 446 (23.2%) | 2 | 32 (1.67%) |
+| AIME25 | 1,920 | 2.71 | 52 | 0 | 470 (24.5%) | 0 | 31 (1.61%) |
+| AIME26 | 1,920 | 3.33 | 64 | 0 | 449 (23.4%) | 0 | 32 (1.67%) |
+| HMMT Feb 2025 | 1,920 | 0.52 | 9 | 1 | 419 (21.8%) | 3 | 32 (1.67%) |
+| HMMT Feb 2026 | 2,112 | 1.42 | 26 | 4 | 447 (21.2%) | 0 | 34 (1.61%) |
+| 합계 | 64,592 | | 15,652 | 676 | 17,510 (27.1%) | 38 | 1,731 (2.68%) |
+
+box 없는 응답이 많은 것은 pretrained 모델을 `top_p` 없이 temperature 1.0으로 sampling한 결과이고(응답이 중간에 다른 글로 흘러감), 채점은 이를 오답으로 처리합니다(10.4절). `Qwen/Qwen3-4B-Instruct-2507`의 평가는 아직 돌리지 않았습니다(`TODO.md`).
 
 ### 10.7 code review
 
@@ -432,3 +478,15 @@ seed가 고정돼 있어도 vLLM의 batch 구성이 실행마다 달라질 수 �
 | 7.3절 seed 표의 "mean@32", `Vocab-Dropout/TODO.md`의 테스트 수, `TODO.md`의 log 경로(없는 디렉터리) | 고침 |
 
 리뷰가 문제없다고 확인한 것: 네 사본의 일치, sampling(`generation_config`가 끼어들지 않음, `top_p`와 `top_k`가 기본값), prompt 길이와 context 한계, prompt 형태, `set -euo pipefail`에서의 shell 동작, 응답 재사용 검사, 옛 benchmark 목록이나 greedy가 남은 곳이 없음, parquet의 schema와 재현성, 응답 수가 늘어난 채점. 리뷰가 덧붙인 것: `.eval_source`는 모델, 표본, sampling 설정만 기록하므로 parquet 내용이나 prompt가 바뀐 뒤에 예전 `<out_dir>`를 다시 쓰면 걸러지지 않습니다. checkpoint마다 새 `<out_dir>`를 쓰는 규칙이 그대로 필요합니다.
+
+### 10.8 결정이 필요한 것
+
+평가 설정과 채점은 바꾸지 않았습니다. 아래는 측정값과 선택지입니다.
+
+| 항목 | 측정 | 선택지 |
+|---|---|---|
+| 평가 시간 | checkpoint당 약 104분(기본 모델). 10 iteration × 4 baseline이면 약 69시간. 학습된 solver는 재지 않음 | 그대로 / 일부 iteration만 평가 / token 상한을 낮춤 |
+| 상한에 닿는 응답 | 2.68%가 생성 시간의 약 절반. 그중 정답은 169개(전체 정답의 1.0%) | 그대로 / 상한을 낮춤(예: 8192) |
+| IMO-AnswerBench의 2단계 | CoSineVerifier 통과 49개 중 34개가 틀린 통과(5.44% → 4.91%) | 그대로 / 이 benchmark는 1단계만 / 논문에 한계로 적음 |
+| 마지막 box가 비었거나 깨진 응답 | 그중 329개(0.51%)는 앞쪽 box가 `math_verify`를 통과하는 답 | 그대로(마지막 box 규칙) / 마지막으로 온전한 box를 채점 |
+| 기본 모델의 box 없는 응답 | 27.1% | 그대로 / Instruct 결과를 본 뒤 기본 모델 표기 방식을 정함 |

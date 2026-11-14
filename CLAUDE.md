@@ -12,12 +12,13 @@ Each baseline has a README (the code as it is) and an audit report in Korean (th
 | `R-Diverse/` | `audit/REPORT_RDIVERSE.md` | smoke-tested; no full-length iteration |
 | `Vocab-Dropout/` | `audit/REPORT_VOCABDROPOUT.md` | reviewed, but the final code has not run on a GPU: **start from `Vocab-Dropout/TODO.md`** |
 
-The evaluation, shared by all four, was changed on 2026-11-13 (`audit/REPORT_FINAL.md` section 10) and has not run on a GPU since: **`TODO.md` at the repo root comes first.**
+The evaluation, shared by all four, was changed on 2026-11-13 and run on the base model on 2026-11-14 (`audit/REPORT_FINAL.md` section 10; 10.8 lists what waits for the user). **What is left is in `TODO.md` at the repo root: start there.**
 
 ## Environment (4x B200)
 
 - Install root, by convention `/home/mlilab/rpalette_env`: `bash <baseline>/setup_env.sh <root>` builds `venv/` (Python 3.12, vLLM 0.11.0, torch 2.8.0) and `verl/` (commit `accb1a07` with `patches/verl-core-rzero-fixes.patch`, installed editable), and downloads that baseline's models. It needs `uv`. R-Quest's script covers R-Zero and Vocab-Dropout; R-Diverse's adds its code model and embedder.
-- The script does not write the two files the launchers need: `<root>/env.sh`, a filled-in copy of `R-Zero/env.example.sh`, and `<root>/rzero.env`, holding `WANDB_MODE=offline` or a `WANDB_API_KEY`.
+- The script does not write the two files the launchers need: `<root>/env.sh`, a filled-in copy of `R-Zero/env.example.sh`, and `<root>/rzero.env`, holding `WANDB_MODE=offline` or a `WANDB_API_KEY`. `TODO.md` section 0 has the commands, including the two lines that pin `HF_HOME` and `RAY_TMPDIR`.
+- The machine is a container on a shared account: no nested containers, and `$HOME` is not always `/home/mlilab`.
 - Runs are offline (`HF_HUB_OFFLINE=1`): a model that was not downloaded fails at load.
 - `/tmp` may be mounted noexec: a script placed there does not run, and a `PATH` entry there is skipped silently.
 - `/home/mlilab/verl`, `/home/mlilab/venvs/*` and `/home/mlilab/J-Zero*` belong to another project. Do not use or modify them.
@@ -32,8 +33,8 @@ SMOKE=1 bash R-Quest/launchers/launch_rquest_4b.sh
 SMOKE=1 RZERO_SMOKE_NITER=2 bash R-Diverse/launchers/launch_rdiverse_4b.sh   # memory and replay first act in iteration 2
 SMOKE=1 RZERO_SMOKE_NITER=2 RZERO_SMOKE_CHAL_STEPS=2 RZERO_SMOKE_NUM_Q=2048 bash Vocab-Dropout/launchers/launch_vd_4b.sh
 bash R-Zero/launchers/launch_rzero_4b.sh              # full run, 10 iterations, about 2 h 20 min each: ask the user first
-bash R-Zero/evaluate/run_solver_eval.sh <hf checkpoint> <new out_dir>   # 12 benchmarks, 64,592 responses; not timed yet
-cd R-Zero && python -m pytest -q tests -p no:cacheprovider   # every baseline has this; CPU only, about 90 s
+bash R-Zero/evaluate/run_solver_eval.sh <hf checkpoint> <new out_dir>   # 12 benchmarks, 64,592 responses; about 104 min for the base model
+cd R-Zero && python -m pytest -q tests -p no:cacheprovider   # every baseline has this; CPU only, about 90 s; one baseline at a time
 ```
 
 - **`cleanup_between_phases.sh` runs between stages and kills every process of this account that holds a CUDA context on GPUs 0-3, whatever started it.** Never run a launcher, or that script, while another job uses those GPUs.
@@ -63,7 +64,9 @@ Decided by the user. They hold for every baseline and for R-Palette-Ours, so tha
 ## Worth knowing before designing a new stage or reading results
 
 - A model served through `vllm serve` is capped at its `generation_config.json`'s `max_new_tokens`: 2048 for Qwen3-4B-Base and every export trained from it. Nothing here is affected, because every path passes explicit `SamplingParams`; a stage that serves a model over the OpenAI API would be.
-- Minerva has 69 questions in a "Subproblem k" format. Decoded greedily with a 4096-token limit, the base model answered the one asked and then wrote further subproblems up to the limit, so its last box answered a question nobody asked. Trained solvers stop sooner, so part of any gain over the base model on Minerva is this. Not measured again under the sampled evaluation and its 16384-token limit.
+- Minerva has 69 questions in a "Subproblem k" format. Decoded greedily with a 4096-token limit, the base model answered the one asked and then wrote further subproblems up to the limit, so its last box answered a question nobody asked. Trained solvers stop sooner, so part of any gain over the base model on Minerva is this. Under the sampled evaluation it is weaker but present: these questions score 16.9% against 21.8% for the rest, and a third of their responses write a further subproblem.
+- Evaluation speed is bound by reading the KV cache, not by engine settings: `max_num_seqs` and `gpu_memory_utilization` changed throughput by under 3%. The 2.7% of base-model responses that run to 16384 tokens take about half the generation time. vLLM 0.11 preempts without a log line; judge a vLLM job by its KV cache usage, waiting requests and preemption counter (`audit/tools/measure_eval_throughput.py`), not by `nvidia-smi`.
+- The base model leaves 27% of its evaluation responses without a usable `\boxed{}`; they are graded wrong and counted.
 - The 8B launchers have never been run.
 
 ## Working rules
@@ -71,5 +74,6 @@ Decided by the user. They hold for every baseline and for R-Palette-Ours, so tha
 - The code's design is yours. What a baseline trains (hyperparameters, rewards, labels, prompts, grading) belongs to a published comparison and is the user's decision: bring it as options with a measurement, not as a change.
 - Measure instead of concluding from reading. Claims that looked certain from the code have been wrong here more than once.
 - Fix a confirmed error minimally and attach a test or a measurement.
+- Keep reports and TODO files compact: the finding and its number, no narration.
 - Ask before: committing to `main`, pushing, starting a full baseline run, deleting anything other than smoke outputs.
 - A new baseline starts as a copy of `R-Zero/` with only the method's own parts added, and gets a report in `audit/` (Korean): the paper against its official code, measurements, the fair-comparison table, and the decisions for the user. Have a separate agent review the plan before implementing, then the code after (simplify, then code review).

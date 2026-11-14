@@ -1,16 +1,16 @@
 # Vocab-Dropout: 남은 일
 
-2026-11-13 기준입니다. 구현, 계획 검토, simplify, code-review와 그 반영까지 끝났고 GitHub에 올라가 있습니다. **code-review 반영 뒤의 코드로는 smoke를 돌리지 않았습니다.** full run 전에 아래 1~3을 새 환경에서 해야 합니다. 네 baseline이 함께 쓰는 평가도 같은 날 바뀌어 GPU 확인이 남아 있고, 그 일은 repo 루트의 `../TODO.md`에 있습니다(환경 구축은 아래 1번과 같습니다). 배경은 `README.md`와 `../audit/REPORT_VOCABDROPOUT.md`(8~10절)에 있습니다.
+2026-11-13 기준입니다(2026-11-14: 환경과 CPU 테스트만 다시 확인, smoke는 아직입니다. 전체 순서는 `../TODO.md`). 구현, 계획 검토, simplify, code-review와 그 반영까지 끝났고 GitHub에 올라가 있습니다. **code-review 반영 뒤의 코드로는 smoke를 돌리지 않았습니다.** full run 전에 아래 1~3을 새 환경에서 해야 합니다. 네 baseline이 함께 쓰는 평가도 같은 날 바뀌어 GPU 확인이 남아 있고, 그 일은 repo 루트의 `../TODO.md`에 있습니다(환경 구축은 아래 1번과 같습니다). 배경은 `README.md`와 `../audit/REPORT_VOCABDROPOUT.md`(8~10절)에 있습니다.
 
 ## 지금까지 확인된 것
 
-- CPU 테스트 전체 통과(`tests/`, 약 110초). 평가 변경 뒤인 2026-11-13 기준으로 78개 통과, skip 1개입니다.
+- CPU 테스트 전체 통과(`tests/`, 약 110초). 2026-11-14 기준 79개 통과입니다.
 - simplify 이전 코드(snapshot `vd_wip1`)의 2-iteration smoke: 마스크 밖 token 없이 돌았고, step마다, iteration마다 새 마스크가 만들어졌으며, 질문 생성에서 shard마다 마스크 2개가 섞여 쓰임. resolved Hydra config는 R-Zero smoke와 Challenger stage에서 736개 key 중 14개(agent loop 2개, 경로와 이름, smoke step 수), Solver stage에서 10개(경로와 이름)만 다름. 자세한 값은 보고서 9절.
 - 그 뒤에 바뀐 코드(보고서 8.2, 8.3절): import 방식(`from rollout import vocab_mask`), 실행 script 앞단의 설정 검사(`VD_ALPHA`, `VD_SEED`, `RZERO_EXTRA_HYDRA`, `<CKPT_ROOT>/vd_settings`), α=1 규칙을 `vocab_mask.allowed_ids`로 모으면서 바뀐 agent loop와 질문 생성 loop. 이 변경들은 CPU 테스트로만 확인됐고 GPU에서 돌려 보지 않았습니다. smoke에서 먼저 볼 곳은 이 세 군데입니다.
 
 ## 1. 환경 (새 4x B200 컨테이너)
 
-install root를 새로 만듭니다. `uv`가 필요하고, 경로가 `/home/mlilab`이 아니면 아래와 `CLAUDE.md`의 경로를 바꿔 읽습니다.
+install root를 새로 만듭니다. `uv`가 필요하고, 경로가 `/home/mlilab`이 아니면 아래와 `CLAUDE.md`의 경로를 바꿔 읽습니다. `HF_HOME`과 `RAY_TMPDIR`를 고정하는 두 줄을 더한 전체 명령은 `../TODO.md`의 0번에 있고, 그쪽을 씁니다.
 
 ```bash
 ROOT=/home/mlilab/rpalette_env
@@ -69,7 +69,7 @@ bash launchers/launch_vd_4b.sh        # 10 iteration, alpha 0.85, VD_SEED 42
 
 - 예상 시간은 iteration당 R-Zero의 2시간 20분에 응답이 길어지는 만큼이 더해집니다. 본 설정에서는 재지 않았습니다.
 - 디스크: `CKPT_ROOT`에 약 155 GB.
-- 평가: `bash evaluate/run_solver_eval.sh <checkpoint> <새 out_dir>` (R-Zero와 같은 평가. 12개 benchmark, 응답 64,592개이고 소요 시간은 `../TODO.md`에서 잽니다).
+- 평가: `bash evaluate/run_solver_eval.sh <checkpoint> <새 out_dir>` (R-Zero와 같은 평가. 12개 benchmark, 응답 64,592개, 기본 모델 기준 약 104분).
 
 ## 5. full run에서만 잴 수 있는 것
 

@@ -1,78 +1,57 @@
 # 남은 일
 
-2026-11-13 기준입니다. GPU가 필요한 일이 두 가지 남아 있고, 순서는 다음과 같습니다.
+2026-11-14 기준입니다. 끝난 것: 평가 smoke와 Qwen3-4B-Base 전체 평가(`audit/REPORT_FINAL.md` 10.4~10.6절). 남은 것은 아래 순서입니다.
 
-1. **평가: 바뀐 코드의 GPU 확인과 Qwen3-4B-Base 점수** (이 문서). 네 baseline이 함께 쓰는 평가가 2026-11-13에 바뀌었고, GPU에서 돈 적이 없습니다.
-2. **Vocab-Dropout smoke** (`Vocab-Dropout/TODO.md`).
+GPU 작업은 GPU 0~3을 전부 씁니다. 하나씩, 다른 GPU 작업이 없을 때만(`nvidia-smi`), code snapshot에서 돌립니다.
 
-둘 다 GPU 0~3을 전부 씁니다. 동시에 돌리지 않습니다.
-
-## 평가
-
-배경은 `audit/REPORT_FINAL.md` 10절에 있습니다. 요약하면 benchmark가 7개에서 12개가 됐고, greedy가 없어졌고, 모든 문항을 temperature 1.0으로 16개 또는 64개씩 sampling하며, 최대 16384 token입니다. checkpoint 하나에 응답 64,592개입니다. 이 변경은 GPU가 없는 컨테이너에서 했으므로 CPU 테스트까지만 확인됐습니다.
-
-이전 방식으로 잰 Qwen3-4B-Base의 점수는 보고서에서 지웠습니다. **아래 3번에서 다시 재서 보고서 10.6절에 적어야 합니다.**
-
-### 0. 환경
-
-`Vocab-Dropout/TODO.md`의 1번과 같습니다(`bash R-Quest/setup_env.sh /home/mlilab/rpalette_env`, `env.sh`, `rzero.env`). 평가에 필요한 모델은 `Qwen/Qwen3-4B-Base`와 `Nanbeige/CoSineVerifier-Tool-4B`입니다. 스크립트는 이미 있는 것을 건너뜁니다.
-
-### 1. CPU 테스트
+## 0. 환경 (새 컨테이너일 때만)
 
 ```bash
+ROOT=/home/mlilab/rpalette_env
+HF_HOME=$ROOT/hf_cache bash R-Quest/setup_env.sh $ROOT
+sed "s#/abs/path/to/install_root#$ROOT#" R-Zero/env.example.sh > $ROOT/env.sh
+# 설치 때와 실행 때 $HOME이 달라도 같은 모델 cache를 쓰고, 같은 계정의 다른 ray와 겹치지 않게 합니다.
+printf 'export HF_HOME=$RZERO_HOME/hf_cache\nexport RAY_TMPDIR=${RAY_TMPDIR:-/tmp/ray_rpalette}\n' >> $ROOT/env.sh
+echo WANDB_MODE=offline > $ROOT/rzero.env
+source $ROOT/env.sh && source $ROOT/venv/bin/activate
+hf download Qwen/Qwen3-4B-Instruct-2507        # setup_env.sh가 받지 않는 모델
 for b in R-Zero R-Quest R-Diverse Vocab-Dropout; do (cd $b && python -m pytest -q tests -p no:cacheprovider); done
 ```
 
-2026-11-13에 CPU 컨테이너에서 통과한 수는 보고서 10.3절에 있습니다.
+CPU 테스트는 하나씩 돌립니다(동시에 돌리면 sandbox 테스트가 같은 파일을 써서 실패합니다). 2026-11-14의 통과 수: R-Zero 70, R-Quest 104(skip 4), R-Diverse 85(skip 1), Vocab-Dropout 79.
 
-### 2. 평가 smoke (각 benchmark의 4%)
-
-다른 GPU 작업이 없을 때만 돌립니다. code snapshot에서 실행합니다. `git archive HEAD`는 commit된 내용만 담으므로, 평가 변경이 commit돼 있는지 먼저 확인합니다.
+## 1. Qwen3-4B-Instruct-2507 평가 (GPU, smoke 약 20분 + 전체 약 2시간)
 
 ```bash
-source /home/mlilab/rpalette_env/env.sh
-SNAP=/home/mlilab/rpalette_env/src/eval_$(git rev-parse --short HEAD)
-mkdir -p $SNAP && git archive HEAD R-Zero audit | tar -x -C $SNAP
-OUT=/home/mlilab/rpalette_env/outputs/eval_smoke_base
-mkdir -p /home/mlilab/rpalette_env/outputs
-SOLV_DP_TOTAL=100 bash $SNAP/R-Zero/evaluate/run_solver_eval.sh Qwen/Qwen3-4B-Base $OUT 2>&1 | tee $OUT.log
+SNAP=$ROOT/src/eval_$(git rev-parse --short HEAD)
+mkdir -p $SNAP $ROOT/outputs && git archive HEAD R-Zero audit | tar -x -C $SNAP
+M=Qwen/Qwen3-4B-Instruct-2507
+OUT=$ROOT/outputs/eval_smoke_instruct
+SOLV_DP_TOTAL=100 bash $SNAP/R-Zero/evaluate/run_solver_eval.sh $M $OUT > $OUT.log 2>&1     # 각 benchmark의 4%
+OUT=$ROOT/outputs/eval_instruct_qwen3_4b
+bash $SNAP/R-Zero/evaluate/run_solver_eval.sh $M $OUT > $OUT.log 2>&1
+python audit/tools/measure_eval_responses.py --out_dir $OUT --model $M --json audit/measurements/eval_responses_qwen3_4b_instruct.json
 ```
 
-확인할 것:
+`git archive HEAD`는 commit된 내용만 담습니다. commit하지 않은 변경이 있으면 `git ls-files -z R-Zero audit | tar -c --null -T - | tar -x -C $SNAP`로 working tree를 복사합니다.
 
-- [ ] 끝까지 돌았는가: 마지막 줄이 `[run_solver_eval] done: .../summary.json`이고, `summary.json`에 dataset이 12개.
-- [ ] sampling이 계획대로인가: `grep -h "questions of" $OUT/responses/logs/gpu*.log` → dataset마다 `n=16` 또는 `n=64`, `temperature=1.0 max_tokens=16384`.
-- [ ] 응답 수가 맞는가: `responses/<ds>.jsonl`의 줄 수 = 그 표본의 문항 수 × k.
-- [ ] 응답 길이: tokenizer로 `raw`의 token 수를 세어 16384를 넘는 것이 없는지, 상한에 닿은 응답이 benchmark마다 몇 %인지. Minerva의 "Subproblem" 문항은 따로 봅니다(보고서 F2).
-- [ ] 메모리: `gpu*.log`에 OOM이나 preemption 경고가 없는지.
-- [ ] `no_verdict`가 benchmark마다 몇 건인지.
-- [ ] IMO-AnswerBench의 2단계 판정: `grades/imoanswerbench.jsonl`에서 정답이 정수가 아닌 문항의 `verifier`, `wrong` 판정을 30건쯤 직접 읽어 맞는지 봅니다. 서술형 정답("all … for which …")이 특히 대상입니다.
+- [ ] smoke: 마지막 줄 `[run_solver_eval] done: …/summary.json`, dataset 12개, `grep -h "questions of" $OUT/responses/logs/gpu*.log`가 전부 `n=16` 또는 `64`, `temperature=1.0 max_tokens=16384`.
+- [ ] smoke: `gpu*.log`에 `GPU KV cache usage`와 `preemptions so far`가 찍히는지. 통계를 켠 생성 코드는 이 smoke가 첫 GPU 실행입니다.
+- [ ] 전체: `generation done in …s`와 채점 시간, 위 도구의 출력(16384 초과 0, 상한 도달, box 없음).
+- [ ] 보고서 10.6절에 Instruct 표를 추가하고 10.8절의 마지막 행을 갱신. `summary.json`을 `audit/measurements/eval_summary_qwen3_4b_instruct.json`으로 복사.
 
-smoke 산출물(`outputs/eval_smoke_*`)은 확인 뒤 지워도 됩니다.
+prompt는 기본 모델과 같은 문자열로 렌더링되고, 이 모델의 `generation_config.json`(temperature 0.7, top_k 20, top_p 0.8)은 `SamplingParams`를 넘기므로 적용되지 않습니다.
 
-### 3. Qwen3-4B-Base 전체 평가
+## 2. Vocab-Dropout smoke (GPU, 약 1시간 20분)
 
-```bash
-OUT=/home/mlilab/rpalette_env/outputs/eval_base_qwen3_4b
-bash $SNAP/R-Zero/evaluate/run_solver_eval.sh Qwen/Qwen3-4B-Base $OUT 2>&1 | tee $OUT.log
-```
+`Vocab-Dropout/TODO.md`의 3번입니다. 비교 대상인 R-Zero smoke(약 18분)가 이 환경에 없으므로 먼저 돌립니다.
 
-생성 시간은 재지 않았습니다. 이전 평가(응답 5,965개, 254초)에 비례하면 약 46분이고, token 상한이 4배라 더 걸릴 수 있습니다.
+## 3. 사용자 결정을 기다리는 것
 
-끝난 뒤 할 것:
+- 보고서 10.8절의 다섯 항목(평가 시간, 상한에 닿는 응답, IMO-AnswerBench의 CoSineVerifier, 깨진 마지막 box, 기본 모델의 box 없는 응답). 평가 설정과 채점은 결정 전에는 바꾸지 않습니다.
+- commit과 push, 각 baseline의 full run.
 
-- [ ] 생성 시간(`generation done in …s`)과 채점 시간을 기록.
-- [ ] 2번의 확인 항목을 전체 응답으로 다시 확인.
-- [ ] 결과를 보고서 `audit/REPORT_FINAL.md` 10.6절에 표로 추가: benchmark, 응답 수, mean@k, `math_verify` 통과 / CoSineVerifier 통과, box 없음, verdict 없음, 16384 token에 닿은 비율.
-- [ ] `summary.json`을 `audit/measurements/eval_summary_qwen3_4b_base.json`으로 복사.
-- [ ] 보고서 10.4절의 미확인 항목을 확인된 내용으로 고치고, `CLAUDE.md`의 평가 줄("not timed yet")과 Minerva 항목을 측정값으로 갱신.
-- [ ] 이 문서를 갱신.
+## 하지 않아도 되는 것
 
-### 4. 결과에 따라 사용자에게 물을 것
-
-평가 설정(benchmark, k, temperature, token 상한, 채점)은 사용자가 정한 값입니다. 아래는 바꾸지 말고 측정값과 함께 선택지로 가져갑니다.
-
-- checkpoint당 평가 시간이 길어 10 iteration × 여러 baseline을 모두 평가하기 어려운 경우.
-- 16384 token에 닿는 응답이 많아 시간의 대부분을 차지하는 경우.
-- IMO-AnswerBench의 서술형 정답에서 CoSineVerifier의 판정이 믿기 어려운 경우.
-- IMO-AnswerBench의 정답 3개(`imo-bench-algebra-038`, `imo-bench-number_theory-006`, `imo-bench-number_theory-014`)는 `math_verify`가 답의 일부만으로 통과시킵니다(보고서 10.4절). 응답이 실제로 그런 답을 내는지 `grades/imoanswerbench.jsonl`에서 이 세 문항의 `rule` 판정을 읽어 확인하고, 있으면 선택지로 가져갑니다.
+- vLLM engine 설정 조정: `max_num_seqs` 256~1024, `gpu_memory_utilization` 0.9와 0.97의 차이가 3% 안입니다(보고서 10.5절).
+- 후보로만 남긴 것: 12개 benchmark를 한 번의 `generate`로 합치기(최대 7%, 재지 않음), engine의 CPU 프로파일.

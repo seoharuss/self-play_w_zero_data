@@ -1,0 +1,114 @@
+{
+  "model": "Qwen/Qwen3-4B-Base",
+  "grader": "math_verify, then CoSineVerifier-Tool-4B on the answers it rejects",
+  "datasets": {
+    "gsm8k": {
+      "n": 21104,
+      "rule_correct": 8307,
+      "verifier_correct": 199,
+      "no_boxed": 7780,
+      "no_verdict": 0,
+      "final_correct": 8506,
+      "final_pct": 40.30515542077331
+    },
+    "math500": {
+      "n": 8000,
+      "rule_correct": 3231,
+      "verifier_correct": 47,
+      "no_boxed": 1722,
+      "no_verdict": 7,
+      "final_correct": 3278,
+      "final_pct": 40.975
+    },
+    "minervamath": {
+      "n": 4352,
+      "rule_correct": 628,
+      "verifier_correct": 265,
+      "no_boxed": 1470,
+      "no_verdict": 6,
+      "final_correct": 893,
+      "final_pct": 20.519301470588236
+    },
+    "olympiadbench": {
+      "n": 10784,
+      "rule_correct": 2282,
+      "verifier_correct": 105,
+      "no_boxed": 2069,
+      "no_verdict": 8,
+      "final_correct": 2387,
+      "final_pct": 22.134643916913948
+    },
+    "imoanswerbench": {
+      "n": 6400,
+      "rule_correct": 299,
+      "verifier_correct": 49,
+      "no_boxed": 1427,
+      "no_verdict": 12,
+      "final_correct": 348,
+      "final_pct": 5.4375
+    },
+    "beyondaime": {
+      "n": 1600,
+      "rule_correct": 33,
+      "verifier_correct": 1,
+      "no_boxed": 322,
+      "no_verdict": 0,
+      "final_correct": 34,
+      "final_pct": 2.125
+    },
+    "amc23": {
+      "n": 2560,
+      "rule_correct": 626,
+      "verifier_correct": 5,
+      "no_boxed": 489,
+      "no_verdict": 0,
+      "final_correct": 631,
+      "final_pct": 24.6484375
+    },
+    "aime24": {
+      "n": 1920,
+      "rule_correct": 95,
+      "verifier_correct": 0,
+      "no_boxed": 446,
+      "no_verdict": 2,
+      "final_correct": 95,
+      "final_pct": 4.947916666666667
+    },
+    "aime25": {
+      "n": 1920,
+      "rule_correct": 52,
+      "verifier_correct": 0,
+      "no_boxed": 470,
+      "no_verdict": 0,
+      "final_correct": 52,
+      "final_pct": 2.7083333333333335
+    },
+    "aime26": {
+      "n": 1920,
+      "rule_correct": 64,
+      "verifier_correct": 0,
+      "no_boxed": 449,
+      "no_verdict": 0,
+      "final_correct": 64,
+      "final_pct": 3.3333333333333335
+    },
+    "hmmt_feb_2025": {
+      "n": 1920,
+      "rule_correct": 9,
+      "verifier_correct": 1,
+      "no_boxed": 419,
+      "no_verdict": 3,
+      "final_correct": 10,
+      "final_pct": 0.5208333333333334
+    },
+    "hmmt_feb_2026": {
+      "n": 2112,
+      "rule_correct": 26,
+      "verifier_correct": 4,
+      "no_boxed": 447,
+      "no_verdict": 0,
+      "final_correct": 30,
+      "final_pct": 1.4204545454545454
+    }
+  }
+}

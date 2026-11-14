@@ -1,0 +1,97 @@
+{
+ "note": "measure_eval_throughput.py, Qwen/Qwen3-4B-Base, gsm8k shard 0/8 (2,640 requests), one B200 per run, 2026-11-14. Samples every 5 s are left out.",
+ "runs": [
+  {
+   "model": "Qwen/Qwen3-4B-Base",
+   "dataset": "gsm8k",
+   "shard": "0/8",
+   "max_num_seqs": 1024,
+   "gpu_memory_utilization": 0.9,
+   "kv_cache_tokens": 1072048,
+   "requests": 2640,
+   "tokens": 5809888,
+   "at_limit": 118,
+   "wall_s": 1288.1,
+   "tokens_per_s": 4510.4,
+   "preemptions": 864,
+   "kv_pct_max": 100.0,
+   "saturated": {
+    "seconds": 805.4,
+    "gen_tps_mean": 5209.7,
+    "running_mean": 320.5,
+    "kv_pct_mean": 92.5,
+    "preemptions": 625,
+    "kv_token_reads_per_s": 23873932
+   }
+  },
+  {
+   "model": "Qwen/Qwen3-4B-Base",
+   "dataset": "gsm8k",
+   "shard": "0/8",
+   "max_num_seqs": 1024,
+   "gpu_memory_utilization": 0.97,
+   "kv_cache_tokens": 1162960,
+   "requests": 2640,
+   "tokens": 5613261,
+   "at_limit": 104,
+   "wall_s": 1237.4,
+   "tokens_per_s": 4536.2,
+   "preemptions": 782,
+   "kv_pct_max": 100.0,
+   "saturated": {
+    "seconds": 860.6,
+    "gen_tps_mean": 5040.9,
+    "running_mean": 320.1,
+    "kv_pct_mean": 92.4,
+    "preemptions": 624,
+    "kv_token_reads_per_s": 23783680
+   }
+  },
+  {
+   "model": "Qwen/Qwen3-4B-Base",
+   "dataset": "gsm8k",
+   "shard": "0/8",
+   "max_num_seqs": 256,
+   "gpu_memory_utilization": 0.9,
+   "kv_cache_tokens": 1102176,
+   "requests": 2640,
+   "tokens": 5345524,
+   "at_limit": 98,
+   "wall_s": 1216.5,
+   "tokens_per_s": 4394.3,
+   "preemptions": 567,
+   "kv_pct_max": 100.0,
+   "saturated": {
+    "seconds": 799.9,
+    "gen_tps_mean": 5319.3,
+    "running_mean": 218.7,
+    "kv_pct_mean": 80.1,
+    "preemptions": 567,
+    "kv_token_reads_per_s": 23402994
+   }
+  },
+  {
+   "model": "Qwen/Qwen3-4B-Base",
+   "dataset": "gsm8k",
+   "shard": "0/8",
+   "max_num_seqs": 512,
+   "gpu_memory_utilization": 0.9,
+   "kv_cache_tokens": 1092144,
+   "requests": 2640,
+   "tokens": 5459746,
+   "at_limit": 112,
+   "wall_s": 1229.0,
+   "tokens_per_s": 4442.5,
+   "preemptions": 1509,
+   "kv_pct_max": 100.0,
+   "saturated": {
+    "seconds": 784.8,
+    "gen_tps_mean": 5185.6,
+    "running_mean": 255.2,
+    "kv_pct_mean": 89.7,
+    "preemptions": 1509,
+    "kv_token_reads_per_s": 23522344
+   }
+  }
+ ]
+}
