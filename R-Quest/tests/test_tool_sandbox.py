@@ -39,10 +39,15 @@ def _denied(code, marker="DENIED"):
     assert out(r).startswith(marker), out(r)
 
 
-def test_cannot_read_home_or_secrets(tmp_path=None):
-    target = os.path.expanduser("~/.bashrc")
-    assert os.path.exists(target)
-    _denied(f"open({target!r}).read()")
+def test_cannot_read_home_or_secrets():
+    # Its own file: not every $HOME this runs under has a ~/.bashrc.
+    path = os.path.join(os.path.expanduser("~"), ".cosine_sandbox_secret")
+    with open(path, "w") as fh:
+        fh.write("secret")
+    try:
+        _denied(f"open({path!r}).read()")
+    finally:
+        os.remove(path)
 
 
 def test_cannot_list_home():
