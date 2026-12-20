@@ -1,0 +1,15 @@
+{
+  "code_repository": "YangLabHKUST/UGMathBench",
+  "code_revision": "df47bfa639bfb89bdb0220036a7b2f216e72b0b3",
+  "code_git_blob_sha1": {
+    "judge_rule.py": "c951b195b31d3d7ef496ef197ae28523a5ac5f1c",
+    "utils.py": "64fe953b2a990e81bfb8d502d24155d9610e5779",
+    "eval_rule.py": "8ff3bf05885f4939a8082022c2fa0a27db3ced50",
+    "generate_open.py": "6c1b675fd29b29ce28316ac6d2362072957f6a46",
+    "prompt.json": "648a80b2260476c5bbb539fe85a890269c453f15",
+    "LICENSE": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+    "README.md": "60aed95ec60a4f1337b7b8c8a47211af9e6b0bb4"
+  },
+  "dataset_repository": "UGMathBench/ugmathbench",
+  "dataset_revision": "8ab16f0c131a9b3b52195e64175cb5a8f3881bbf"
+}

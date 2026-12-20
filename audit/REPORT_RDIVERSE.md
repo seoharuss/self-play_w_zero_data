@@ -14,7 +14,7 @@
 
 ## 1. 결론 요약
 
-**R-Diverse를 R-Zero, R-Quest와 같은 조건으로 돌릴 수 있는 상태입니다.** 3-iteration smoke가 끝까지 통과했고, log에 남은 reward와 Solver 데이터를 별도 도구로 다시 계산해 모두 일치했습니다. full run은 아직 하지 않았습니다.
+**R-Diverse를 R-Zero, R-Quest와 같은 조건으로 돌릴 수 있는 상태입니다.** 3-iteration smoke가 끝까지 통과했고, log에 남은 reward와 Solver 데이터를 별도 도구로 다시 계산해 모두 일치했습니다. 이후 Inki 서버의 10-iteration full도 완료됐습니다(9.1절).
 
 - **supplementary code는 공식 R-Zero 코드에 세 가지를 얹은 것입니다.** 학습 config(`examples/config.yaml`), actor와 rollout 코드, `core_algos.py`는 공식 R-Zero와 같습니다. 바뀐 것은 Challenger reward, code 생성 server, memory bank script, 그리고 Challenger의 mini-batch 크기(16 → 128)와 step 수입니다. 그래서 포팅은 "R-Zero 포팅 + 세 component"로 끝났습니다.
 - **논문과 supplementary code가 다른 곳 22개를 찾았습니다(3절).** R-Diverse 고유 부분에서 결과에 영향이 큰 것은 세 가지입니다: embedding을 모델 카드 방식이 아니라 평균 pooling으로 계산하는 것, 형식 실패 rollout에도 두 penalty가 붙는 것(빈 질문에 coder가 문제를 지어냄), code 생성 실패가 −10을 받는 것.
@@ -27,7 +27,7 @@
 - **GPU 사용(7.2절)**: SAM은 reward step에서 Solver 서버가 답을 생성하는 동안 같은 GPU에서 돌고, coder와 embedder는 차례로 올라갑니다. SAM이 더하는 시간은 reward step에서 Solver 답변 약 9초, memory 갱신 약 1분입니다.
 - **결정(6절)**: D1~D6 모두 첫 선택지로 결정됐습니다.
 - **제3자 검토 3회(8절)**: 계획 검토, simplify, code-review. 최종 code-review의 판정은 "reward가 틀리거나 rollout에 다른 rollout의 penalty가 붙는 결함 없음"입니다.
-- **남은 것(10절)**: 본 설정 길이 실행과, 그 실행에서만 잴 수 있는 것(다른 iteration의 memory에 대한 P_MAP 분포, 본 설정에서의 소요 시간).
+- **남은 것(10절)**: full의 iteration별 P_MAP 분포 분석과 benchmark 평가 완료. full 총 소요 시간은 9.1절에 기록했습니다.
 
 ## 2. 논문 정리
 
@@ -212,7 +212,7 @@ coder는 greedy인데도 같은 질문에 다른 code를 낼 때가 있습니다
 | 최대 prompt 길이 (Solver) | 2048 | 4096 |
 | iteration 수 | 5 | 10 |
 | trainer GPU | 8장을 trainer와 reward가 번갈아 씀 | Challenger는 GPU 0, 1, reward는 GPU 2, 3. Solver는 4장 |
-| 평가 | 10개 benchmark, GPT-4o 재검 | 수학 12개, temperature 1.0의 mean@16 또는 mean@64, `math_verify` 후 CoSineVerifier (2026-11-13에 변경, `REPORT_FINAL.md` 10절) |
+| 평가 | 10개 benchmark, GPT-4o 재검 | 수학 12개, mean@16 또는 mean@64, `math_verify` 후 CoSineVerifier. 공통 코드 기본 temperature 1.0; Inki 서버 평가는 사용자 결정으로 0.7(9.1절) |
 | 학습 framework | EasyR1, vLLM 0.9.1 | verl `accb1a07` + patch, vLLM 0.11.0 |
 
 논문 값을 그대로 두는 것(R-Diverse 고유): α = 1.0, β = 1.0, γ = 0.5, τ_max = 0.5, τ_mean = 0.25, ρ = 0.3, coder의 temperature 0, 군집 threshold 0.3, 평균 pooling.
@@ -386,9 +386,17 @@ GPU 실행은 작업 트리를 복사한 스냅샷(`/home/mlilab/rpalette_env/sr
 - 5번의 재계산은 `measure_sam.py`의 군집과 penalty 함수(구현과 따로 쓴 것)로 `r_rep`과 `p_map`을 다시 구하고, reward 표와 parquet의 구성(구간 통과 질문 + 이전 iteration의 질문과 그때의 pseudo-label)을 확인합니다.
 - 3번을 중단할 때 reward 계산 중인 trainer를 죽였고, 정리 뒤 GPU에 남은 프로세스는 없었습니다.
 
+### 9.1 Inki 서버 full 및 평가 (2026-11-20 추가)
+
+- Run: `R-Diverse/inki-server/runs/rdiverse4b_full_20261118T000102_277531`.
+- Slurm `277531`: 2026-11-18, **COMPLETED / exit 0 / 19:03:44**. `r-self`, B200 4장, 32 CPU, 512 GiB. Solver 1~10의 step 15 HF export와 완료 표식 확인.
+- 사용자 결정(2026-11-20): 기존 R-Zero 서버 평가와 비교하기 위해 **temperature 0.7**. 학습 사본과 공통 평가 코드는 보존하고 `eval/source/`만 변경. 12개 parquet는 현재 `R-Diverse/benchmarks/data`와 SHA-256 일치.
+- 평가: Base + Solver 1~10, 모델당 **64,592응답**, 전체 710,512응답. Slurm array `287501`, `%1`로 GPU 4장씩 사용. 제출 당시 `core-extra` 계정 GPU 할당량 대기.
+- [결과 보고서](../R-Diverse/inki-server/runs/rdiverse4b_full_20261118T000102_277531/eval/benchmark_results.md)는 각 모델의 전체 응답·채점 검증 뒤 자동 갱신한다. 미완료 모델은 점수에 포함하지 않는다. [실행 방법](../R-Diverse/inki-server/README.md#벤치마크-평가).
+
 ## 10. 확인하지 못한 것과 남은 일
 
-- **본 설정 길이 실행**: 하지 않았습니다. 지시를 기다립니다. iteration당 약 2시간 25분으로 추정합니다(R-Zero의 2시간 20분에 reward step당 약 10초와 memory 갱신 약 1분).
+- **본 설정 길이 실행**: 9.1절의 10-iteration full 완료. 별도 benchmark 평가는 제출했고 결과 보고서에서 완료 상태를 확인합니다.
 - **여러 iteration에 걸친 P_MAP**: 4.2절의 P_MAP은 같은 iteration의 질문으로 만든 memory에 대한 값이라 상한에 가깝습니다. 본 설정으로 2 iteration을 돌려야 실제 분포가 나옵니다. smoke의 값은 Challenger가 1~2 step만 학습한 것이라 참고가 되지 않습니다.
 - **coder 출력이 달라지는 원인**: vLLM의 batch 구성 차이로 추정했을 뿐 확인하지 않았습니다.
 - **공식 R-Diverse의 실제 학습 곡선**: supplementary code는 실행하지 않았습니다(EasyR1 환경, 8 GPU, HF Hub 업로드가 필요). 2~3절은 정독과, 같은 설정으로 재현한 SAM 측정에 근거합니다.

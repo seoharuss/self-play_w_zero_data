@@ -1,0 +1,30 @@
+{
+  "qwen35-27b": {
+    "repo": "Qwen/Qwen3.5-27B",
+    "gpus": 1,
+    "mem_gb": 128,
+    "revision": "81a287ca484a5e71148f5beb7f367bb5286d70f9",
+    "path": "/home/nas_main/youngwoo/home/inki/r-palette/R-Zero/inki-server/question_validity_inference/cache/huggingface/http-hub/models--Qwen--Qwen3.5-27B/snapshots/81a287ca484a5e71148f5beb7f367bb5286d70f9"
+  },
+  "qwen36-27b": {
+    "repo": "Qwen/Qwen3.6-27B",
+    "gpus": 1,
+    "mem_gb": 128,
+    "revision": "1cda14dd71a3f47115850eb790f416f165da1cb5",
+    "path": "/home/nas_main/youngwoo/home/inki/r-palette/R-Zero/inki-server/question_validity_inference/cache/huggingface/http-hub/models--Qwen--Qwen3.6-27B/snapshots/1cda14dd71a3f47115850eb790f416f165da1cb5"
+  },
+  "qwen38-27b": {
+    "repo": "Qwen/Qwen3.8-27B",
+    "gpus": 1,
+    "mem_gb": 128,
+    "revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+    "path": "/home/nas_main/youngwoo/home/inki/r-palette/R-Zero/inki-server/question_validity_inference/cache/huggingface/http-hub/models--Qwen--Qwen3.8-27B/snapshots/37561816e66b5b9153b1b64c10968c18c1e6f4a0"
+  },
+  "qwen38-flash-next": {
+    "repo": "Qwen/Qwen3.8-Flash-Next",
+    "gpus": 4,
+    "mem_gb": 512,
+    "revision": "812d96e10a0dd82b69d749e68693698cf6c36daa",
+    "path": "/home/nas_main/youngwoo/home/inki/r-palette/R-Zero/inki-server/question_validity_inference/cache/huggingface/http-hub/models--Qwen--Qwen3.8-Flash-Next/snapshots/812d96e10a0dd82b69d749e68693698cf6c36daa"
+  }
+}

@@ -1,0 +1,8 @@
+# Training/evaluation artifacts and local verification scratch.
+/runs/
+/.verify/
+*.log
+
+# Keep the scheduler-log directory without committing its contents.
+/slurm_log/*
+!/slurm_log/.gitkeep

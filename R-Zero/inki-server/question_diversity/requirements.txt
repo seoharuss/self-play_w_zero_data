@@ -1,0 +1,11 @@
+# Reuse r-self versions. setup.sh constrains ALL installed packages to their
+# existing versions, installs only missing dependencies, and records the result.
+numpy>=1.26.4
+scipy>=1.11
+scikit-learn>=1.3
+pyarrow>=14
+torch>=2.8
+transformers>=4.51,<5
+huggingface-hub>=0.30,<1
+matplotlib>=3.8,<4
+pytest>=8

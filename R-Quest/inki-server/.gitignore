@@ -1,0 +1,5 @@
+/runs/
+/.verify/
+/slurm_log/*
+!/slurm_log/.gitkeep
+*.log

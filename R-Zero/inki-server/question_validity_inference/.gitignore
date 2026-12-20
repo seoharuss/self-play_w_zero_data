@@ -1,0 +1,7 @@
+.venv/
+cache/
+results/
+# Keep model lock files: they pin the inference model revisions.
+environment.freeze.txt
+__pycache__/
+question-validity-*.log

@@ -1,0 +1,151 @@
+{
+  "code_repository": "YangLabHKUST/UGMathBench",
+  "code_revision": "df47bfa639bfb89bdb0220036a7b2f216e72b0b3",
+  "code_git_blob_sha1": {
+    "judge_rule.py": "c951b195b31d3d7ef496ef197ae28523a5ac5f1c",
+    "utils.py": "64fe953b2a990e81bfb8d502d24155d9610e5779",
+    "eval_rule.py": "8ff3bf05885f4939a8082022c2fa0a27db3ced50",
+    "generate_open.py": "6c1b675fd29b29ce28316ac6d2362072957f6a46",
+    "prompt.json": "648a80b2260476c5bbb539fe85a890269c453f15",
+    "LICENSE": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+    "README.md": "60aed95ec60a4f1337b7b8c8a47211af9e6b0bb4"
+  },
+  "dataset_repository": "UGMathBench/ugmathbench",
+  "dataset_revision": "8ab16f0c131a9b3b52195e64175cb5a8f3881bbf",
+  "subjects": [
+    "Abstract_algebra",
+    "Combinatorics",
+    "Statistics",
+    "Geometry",
+    "Set_theory_and_logic",
+    "Probability",
+    "Arithmetic",
+    "Trigonometry",
+    "Complex_analysis",
+    "Differential_equations",
+    "Calculus_-_single_variable",
+    "Linear_algebra",
+    "Calculus_-_multivariable",
+    "Algebra",
+    "Number_theory",
+    "Financial_mathematics"
+  ],
+  "problems": 5061,
+  "paper_problems": 5062,
+  "count_note": "Public Arithmetic=321, paper Arithmetic=322; all released items retained",
+  "versions": [
+    1,
+    2,
+    3
+  ],
+  "files": {
+    "upstream/judge_rule.py": {
+      "sha256": "ac99a3048f3f7744866da0e5611da09440c1591954c762d726a2de878ef648ac",
+      "bytes": 44204
+    },
+    "upstream/utils.py": {
+      "sha256": "e631794e96fd2e1dbbac82b3d113922f90c1d6e7a28eb2767f38ef48b2f052ea",
+      "bytes": 20986
+    },
+    "upstream/eval_rule.py": {
+      "sha256": "14426f51c83d9566f990930487541450b7a004a329f0bc0c2f61b7e08683290d",
+      "bytes": 17993
+    },
+    "upstream/generate_open.py": {
+      "sha256": "fe1f697d5e3438b93b57776560ef83e9068069e25d884f2ae9511855f86b2e5b",
+      "bytes": 9566
+    },
+    "upstream/prompt.json": {
+      "sha256": "41c8a57a29ccd2bc19edd61164f3524c582f443c9b7c355caa29af013b1291f9",
+      "bytes": 2521
+    },
+    "upstream/LICENSE": {
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "bytes": 35149
+    },
+    "upstream/README.md": {
+      "sha256": "e5112890461a7377509a3b2a7f6449f7bc734baf6609ae77eb1671739d313329",
+      "bytes": 3630
+    },
+    "data/Abstract_algebra.json": {
+      "sha256": "fce887a710db5587dcb412a426e50a23c332381e30f2afd24f9f4f447e1938c1",
+      "bytes": 111422,
+      "problems": 42
+    },
+    "data/Combinatorics.json": {
+      "sha256": "b18614c69a2b1082659c9975bd26d8d02af8c00acce8fada2b2c8bdd92ed29dc",
+      "bytes": 175274,
+      "problems": 88
+    },
+    "data/Statistics.json": {
+      "sha256": "701e1338be4bd0f3fb8be74672ab0bad3917264a789c6f3ff3c7cbe675a362ea",
+      "bytes": 1653753,
+      "problems": 401
+    },
+    "data/Geometry.json": {
+      "sha256": "3fb5246da55c563c29335edd4a61638fef29e645908b31e70fb10cd5ee615451",
+      "bytes": 322970,
+      "problems": 161
+    },
+    "data/Set_theory_and_logic.json": {
+      "sha256": "5b9ef6d75bf8c8754a45f0303adff5cb43bdc5dea28f18fcc5827406f9266887",
+      "bytes": 270458,
+      "problems": 69
+    },
+    "data/Probability.json": {
+      "sha256": "e2ef48fc7a3a8445419e06be777c5767ebe084c6992c8d89b83508e9289de01c",
+      "bytes": 854799,
+      "problems": 336
+    },
+    "data/Arithmetic.json": {
+      "sha256": "e44cd8e0a85017ea8cf619c27c7f306ae88f83e6113c903fcb144ce6c426a07f",
+      "bytes": 548749,
+      "problems": 321
+    },
+    "data/Trigonometry.json": {
+      "sha256": "ba162cfc6a69e76abb9a3da6d56aaf7ff9a7e2befa44cfd584bc05e031d8c2cf",
+      "bytes": 390797,
+      "problems": 178
+    },
+    "data/Complex_analysis.json": {
+      "sha256": "6f12b2a1357198176c4ff241ec79682db50b6ba8dcc143fc4f3030a7bf6afcf6",
+      "bytes": 105273,
+      "problems": 51
+    },
+    "data/Differential_equations.json": {
+      "sha256": "2f3ce51c1c7418bb42d40fe39c6dd392f8dde491b2a51bba73ce48d9c20759b9",
+      "bytes": 880642,
+      "problems": 305
+    },
+    "data/Calculus_-_single_variable.json": {
+      "sha256": "d2188875e7a441732bafab1f7f27d261dadab2202ffa18fd772b32d16e62f443",
+      "bytes": 2195593,
+      "problems": 982
+    },
+    "data/Linear_algebra.json": {
+      "sha256": "9e3869a6a7fed6a621abb02839bdf21e549ea4ad68e1f98b91f0003f7ef38558",
+      "bytes": 1469119,
+      "problems": 498
+    },
+    "data/Calculus_-_multivariable.json": {
+      "sha256": "26db27564a3c29b54e3fd812bb5424b60dc3e080297f3ec552c43c13e53a5648",
+      "bytes": 1677358,
+      "problems": 654
+    },
+    "data/Algebra.json": {
+      "sha256": "6c3b4464aea639d969e2ba977002c838a34a847d530a838204bd8d03ff9097a1",
+      "bytes": 1334258,
+      "problems": 583
+    },
+    "data/Number_theory.json": {
+      "sha256": "04a4b246cd9c75bc56951b65b691ebb3ce857141e228eb7898602f488ba446e8",
+      "bytes": 137281,
+      "problems": 46
+    },
+    "data/Financial_mathematics.json": {
+      "sha256": "5eebfe595f6aed021abddadc90d6c118576bab4befc3f291d3d059c301b25d3f",
+      "bytes": 706428,
+      "problems": 346
+    }
+  }
+}

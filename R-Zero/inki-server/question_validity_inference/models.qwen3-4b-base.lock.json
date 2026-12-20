@@ -1,0 +1,9 @@
+{
+  "qwen3-4b-base": {
+    "repo": "Qwen/Qwen3-4B-Base",
+    "gpus": 1,
+    "mem_gb": 128,
+    "revision": "906bfd4b4dc7f14ee4320094d8b41684abff8539",
+    "path": "/home/nas_main/youngwoo/home/inki/r-palette/R-Zero/inki-server/cache/huggingface/hub/models--Qwen--Qwen3-4B-Base/snapshots/906bfd4b4dc7f14ee4320094d8b41684abff8539"
+  }
+}

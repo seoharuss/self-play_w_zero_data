@@ -1,0 +1,9 @@
+cache/
+results/
+/validity_review_*/
+__pycache__/
+.pytest_cache/
+majority-vote-*.log
+candidate-choice-*.log
+api-solver-*.log
+gpt-comparison-*.log

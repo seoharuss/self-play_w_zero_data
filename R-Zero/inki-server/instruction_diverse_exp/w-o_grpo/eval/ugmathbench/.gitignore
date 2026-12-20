@@ -1,0 +1,6 @@
+/data/
+/runtime/
+/results/
+/validation.json
+__pycache__/
+*.pyc

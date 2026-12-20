@@ -119,7 +119,7 @@ Kept the same as `../R-Zero`, for the comparison:
 | Solver reward | 0.9 x correct + 0.1 x `<think>` format | 0/1 |
 | Solver max prompt | 2048 | 4096 |
 | Iterations | 5 | 10 |
-| Evaluation | 10 benchmarks, GPT-4o recheck | the 12 math benchmarks, as in R-Zero |
+| Evaluation | 10 benchmarks, GPT-4o recheck | 12 math benchmarks, mean@16/64; default temperature 1.0. The [Inki server evaluation](inki-server/README.md#벤치마크-평가) uses 0.7 by user decision (2026-11-20), matching its R-Zero run. |
 
 Chosen for the R-Diverse components:
 

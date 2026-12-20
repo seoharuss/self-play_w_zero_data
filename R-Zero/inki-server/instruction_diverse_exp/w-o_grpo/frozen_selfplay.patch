@@ -1,0 +1,157 @@
+--- a/solver_train.sh
++++ b/solver_train.sh
+@@ -1,6 +1,6 @@
+ #!/bin/bash
+ # Solver iteration:
+-#   1) generate N questions with the (just-trained) challenger (4 GPU parallel)
++#   1) generate N questions with the frozen challenger (4 GPU parallel)
+ #   2) for each question, generate m=10 solver answers, majority-vote, filter
+ #   3) build verl parquet
+ #   4) GRPO train solver on it (4 GPU FSDP)
+@@ -65,6 +65,7 @@
+     --min_score 0.25 --max_score 0.75 \
+     --data_source "rzero_self_play" \
+     2>&1 | tee "$LOG_DIR/upload.log"
++python "$SECTION_EXPERIMENT/frozen_selfplay.py" summarize "$ITER_ROOT" "$EXP_NAME"
+ timing_record build_dataset $((SECONDS - BUILD_T0))
+ timing_record total $((SECONDS - FILTER_T0))
+ 
+@@ -107,11 +108,12 @@
+     data.val_files="[$TRAIN_PARQUET]" \
+     data.train_batch_size=$TRAIN_BATCH \
+     data.max_prompt_length=4096 \
++    data.max_response_length=16384 \
+     actor_rollout_ref.model.path="$SOLVER_INIT" \
+     actor_rollout_ref.actor.ppo_mini_batch_size=$PPO_MINI_BATCH \
+-    actor_rollout_ref.actor.ppo_max_token_len_per_gpu=16384 \
+-    actor_rollout_ref.ref.log_prob_max_token_len_per_gpu=16384 \
+-    actor_rollout_ref.rollout.log_prob_max_token_len_per_gpu=16384 \
++    actor_rollout_ref.actor.ppo_max_token_len_per_gpu=20480 \
++    actor_rollout_ref.ref.log_prob_max_token_len_per_gpu=20480 \
++    actor_rollout_ref.rollout.log_prob_max_token_len_per_gpu=20480 \
+     actor_rollout_ref.rollout.n=$ROLLOUT_N \
+     trainer.rollout_data_dir="$LOG_DIR/rollouts_solver"
+ 
+--- a/question_gen/question_generate.py
++++ b/question_gen/question_generate.py
+@@ -19,27 +19,33 @@
+ 
+ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ from reward.answer_equiv import parse_challenger_output  # noqa: E402
+-from reward.prompts import challenger_chat, render  # noqa: E402
++from reward.prompts import render  # noqa: E402
+ from reward.rzero_timing import gpu, timed  # noqa: E402
+ 
+ 
+ def main(args: argparse.Namespace) -> None:
++    from frozen_selfplay import generation_shard
++
++    assignments = generation_shard(args.out_dir, int(args.seed), args.num_samples, args.model)
+     tokenizer = AutoTokenizer.from_pretrained(args.model)
+     with timed("pool_model_load", gpu()):
+-        model = vllm.LLM(model=args.model, tokenizer=args.model, gpu_memory_utilization=0.85, seed=int(args.seed))
++        model = vllm.LLM(model=args.model, tokenizer=args.model, gpu_memory_utilization=0.85, seed=int(args.seed), max_model_len=32768)
+     sp = vllm.SamplingParams(max_tokens=4096, temperature=1.0, top_p=0.99, n=1, stop_token_ids=[tokenizer.eos_token_id])
+     print(f"[gen seed={args.seed}] generating {args.num_samples}")
+     with timed("pool_generation", gpu()):
+-        completions = model.generate(render(tokenizer, [challenger_chat()]) * args.num_samples, sampling_params=sp)
++        prompts = render(tokenizer, [chat for _, _, chat in assignments])
++        completions = model.generate(prompts, sampling_params=sp)
+ 
+     results = []
+-    for c in completions:
++    for (candidate_id, code, _), c in zip(assignments, completions, strict=True):
+         response = c.outputs[0].text
+         parsed = parse_challenger_output(response)
+         if parsed:
+             results.append({"question": parsed[0], "answer": parsed[1], "score": 0})
+         else:
+             results.append({"question": response, "answer": "", "score": -1})
++
++        results[-1].update(candidate_id=candidate_id, topic_code=code)
+ 
+     os.makedirs(args.out_dir, exist_ok=True)
+     out_path = os.path.join(args.out_dir, f"{args.save_name}_{args.seed}.json")
+--- a/question_filter/evaluate.py
++++ b/question_filter/evaluate.py
+@@ -27,25 +27,33 @@
+     in_path = os.path.join(args.in_dir, f"{args.save_name}_{args.seed}.json")
+     out_path = os.path.join(args.out_dir, f"{args.save_name}_{args.seed}_answers.json")
+     with open(in_path) as fh:
+-        questions = [item["question"] for item in json.load(fh) if item["score"] == 0]
++        candidates = [item for item in json.load(fh) if item["score"] == 0]
++    questions = [item["question"] for item in candidates]
+ 
+     out = []
+     if questions:
+         tokenizer = AutoTokenizer.from_pretrained(args.model)
+         with timed("solver_model_load", gpu()):
+-            model = vllm.LLM(model=args.model, tokenizer=args.model, gpu_memory_utilization=0.85, seed=int(args.seed))
++            model = vllm.LLM(model=args.model, tokenizer=args.model, gpu_memory_utilization=0.85, seed=int(args.seed), max_model_len=32768)
+         sp = vllm.SamplingParams(
+-            max_tokens=4096, stop_token_ids=[tokenizer.eos_token_id], n=args.num_samples, **SOLVER_SAMPLING
++            max_tokens=16384, stop_token_ids=[tokenizer.eos_token_id], n=args.num_samples, **SOLVER_SAMPLING
+         )
+         print(f"[eval seed={args.seed}] generating {args.num_samples} per q for {len(questions)} questions")
+         with timed("solver_answers", gpu()):
+             responses = model.generate(render(tokenizer, [solver_chat(q) for q in questions]), sampling_params=sp, use_tqdm=True)
+         # Empty boxes are dropped here and so leave the majority share's denominator, as in
+         # the official filter. The challenger reward keeps them.
+-        out = [
+-            {"question": q, "results": [b for b in (extract_boxed_content(o.text) for o in r.outputs) if b]}
+-            for q, r in zip(questions, responses)
+-        ]
++        for item, response in zip(candidates, responses, strict=True):
++            samples = [
++                {"answer": extract_boxed_content(output.text), "tokens": len(output.token_ids),
++                 "finish_reason": output.finish_reason}
++                for output in response.outputs
++            ]
++            out.append({
++                "candidate_id": item["candidate_id"], "topic_code": item["topic_code"],
++                "question": item["question"], "samples": samples,
++                "results": [sample["answer"] for sample in samples if sample["answer"]],
++            })
+ 
+     os.makedirs(args.out_dir, exist_ok=True)
+     with open(out_path, "w") as fh:
+--- a/question_filter/cluster_answers.py
++++ b/question_filter/cluster_answers.py
+@@ -26,13 +26,22 @@
+     clusters = cluster_majority_batch([r["question"] for r in rows], [r["results"] for r in rows])
+ 
+     out: List[dict] = []
+-    for r, (maj, score, _) in zip(rows, clusters):
++    all_majorities = []
++    for r, (maj, score, _) in zip(rows, clusters, strict=True):
+         question = r["question"]
+-        # Same heuristic drops as R-Zero.
+-        if not maj or "证明" in question or "box" in question.lower() or "text" in maj.lower():
++        heuristic_kept = bool(maj) and "证明" not in question and "box" not in question.lower() and "text" not in maj.lower()
++        all_majorities.append({
++            "candidate_id": r["candidate_id"], "topic_code": r["topic_code"],
++            "answer": maj, "score": score, "heuristic_kept": heuristic_kept,
++            "n_answers": len(r["results"]), "n_none": r["results"].count("None"),
++        })
++        if not heuristic_kept:
+             continue
+-        out.append({"question": question, "answer": maj, "score": score, "results": r["results"]})
++        out.append({**r, "answer": maj, "score": score})
+ 
++    majority_path = os.path.join(args.out_dir, f"{args.save_name}_{args.seed}_majority.json")
++    with open(majority_path, "w") as fh:
++        json.dump(all_majorities, fh, indent=2)
+     with open(out_path, "w") as fh:
+         json.dump(out, fh, indent=2)
+     print(f"[cluster seed={args.seed}] wrote {len(out)} -> {out_path}", flush=True)
+--- a/question_filter/upload_to_parquet.py
++++ b/question_filter/upload_to_parquet.py
+@@ -52,6 +52,8 @@
+                 "reward_model": {"ground_truth": r["answer"]},
+                 "extra_info": {
+                     "index": i,
++                    "candidate_id": r["candidate_id"],
++                    "topic_code": r["topic_code"],
+                     # The verifier needs the question to grade a response.
+                     "question": r["question"],
+                     "p_hat": float(r["score"]),

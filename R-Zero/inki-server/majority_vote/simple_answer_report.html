@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>500문제 · 세 답 비교</title>
+<style>
+:root{--ink:#1c293e;--muted:#65738a;--line:#dce3ed;--blue:#355db6;--green:#167359;--orange:#a65b1b;--bg:#f5f7fb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans KR",sans-serif}button,input,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.4;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #7296e7;outline-offset:3px}.wrap{max-width:1440px;margin:auto;padding:28px}header{background:#1b2b46;color:white}header .wrap{padding-top:32px;padding-bottom:28px}h1{font-size:31px;letter-spacing:-.04em;margin:0 0 6px}header p{color:#d4deee;margin:0}h2{font-size:20px;margin:0 0 10px;letter-spacing:-.025em}h3{font-size:15px;margin:16px 0 8px}.muted{color:var(--muted)}.small{font-size:12px}.panel{background:white;border:1px solid var(--line);border-radius:10px;padding:22px;margin:0 0 20px}.definitions{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px}.definition{background:white;border:1px solid var(--line);border-top:3px solid #7b8ba5;border-radius:7px;padding:14px 16px}.definition:nth-child(2){border-top-color:#41917d}.definition:nth-child(3){border-top-color:#517acb}.definition strong{display:block}.definition p{font-size:12px;color:var(--muted);margin:5px 0 0}.table-scroll{overflow:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:12px}th{font-size:12px;color:var(--muted);background:#f7f9fc}tr:last-child td{border-bottom:0}.num{text-align:right;font-variant-numeric:tabular-nums}.summary-table{font-size:13px}.summary-table td{vertical-align:middle}.summary-table .num{width:15%}.same{color:var(--green);background:#e9f5ef}.different{color:var(--orange);background:#fff1e3}.unavailable{color:#6a7283;background:#edf0f5}.badge{font-size:10px;padding:2px 6px;border-radius:4px;display:inline-block;margin:3px 3px 0 0;white-space:nowrap}.button{font-size:12px;border:1px solid #becbdd;border-radius:5px;padding:6px 11px;background:white;color:var(--ink)}.button:hover{background:#eef3fc}.count-button{background:transparent;border:0;color:var(--orange);font:inherit;text-decoration:underline;padding:0}.toolbar{display:grid;grid-template-columns:1.8fr 1.2fr auto auto;gap:10px;align-items:end}.toolbar label{font-size:11px;font-weight:600;color:var(--muted)}.toolbar input,.toolbar select{display:block;width:100%;border:1px solid #c7d1e0;border-radius:5px;padding:8px 10px;background:white;color:var(--ink);margin-top:4px}.list-head{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:15px 0 10px;font-size:12px;color:var(--muted)}.answer-table{table-layout:fixed;min-width:900px}.answer-table th:first-child{width:31%}.answer-table th:not(:first-child){width:23%}.answer-table th{position:sticky;top:0;z-index:1}.answer-table tr.selected{background:#f0f5ff}.answer-table td{padding:14px 12px}.question-button{background:none;border:0;color:var(--blue);text-align:left;padding:0;font-weight:650;font-size:12px}.preview{font-size:12px;line-height:1.7;margin:6px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.answer{font:13px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-height:190px;overflow:auto}.answer-empty{color:#858c98;font-size:12px}.pagination{display:flex;align-items:center;justify-content:center;gap:16px;border-top:1px solid var(--line);padding-top:15px;margin-top:10px}.detail-header{display:flex;justify-content:space-between;gap:12px;align-items:center}.question-full{white-space:pre-wrap;overflow-wrap:anywhere;margin:16px 0 20px}.answers{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}.answer-box{padding:13px;border:1px solid var(--line);border-radius:6px;min-width:0}.answer-box strong{font-size:12px;display:block;margin-bottom:7px}.answer-box:nth-child(2){background:#f1f8f4}.answer-box:nth-child(3){background:#f0f4fc}.answer-box .answer{max-height:350px}.detail-relations{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-bottom:18px}details{border-top:1px solid var(--line);padding:13px 0}details summary{cursor:pointer;font-size:13px;font-weight:600}details.panel{padding:18px 22px}pre.raw{font:12px/1.8 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f4f6fa;border:1px solid #e1e7ef;padding:13px;border-radius:5px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:550px;overflow:auto}.vote-table{font-size:12px;margin-top:10px}.vote-table td:first-child{font-family:ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.vote-table td:last-child{width:90px;text-align:right}.note{font-size:12px;color:var(--muted);margin:12px 0 0}.analysis-text{font-size:13px;color:#47546b}.analysis-text p{margin:10px 0}.empty{text-align:center;color:var(--muted);padding:30px}.footer{font-size:11px;color:var(--muted);overflow-wrap:anywhere;margin-top:20px}.info{border-left:3px solid #7491ca;background:#f1f5fd;padding:10px 13px;font-size:12px;margin-top:12px}#error{display:none;background:#ffe9e9;color:#9a243b;padding:15px}noscript{display:block;padding:20px;background:#fff2d8}
+@media(max-width:850px){.wrap{padding:18px 12px}.definitions{grid-template-columns:1fr;gap:8px}.toolbar{grid-template-columns:1fr 1fr}.answers{grid-template-columns:1fr}.panel{padding:17px}.summary-table .num{width:auto}}
+@media print{body{background:white}header{color:black;background:white}.toolbar,.pagination,.button,#question-detail{display:none}.wrap{max-width:none;padding:0}.panel{border:0}.answer-table{min-width:0}.answer{max-height:none}}
+.focus-panel{border:1px solid #9dc4b8;background:#f0f8f5}.focus-title{font-size:18px;font-weight:700;margin:0 0 8px}.focus-count{font-size:35px;font-weight:750;line-height:1.4;color:#12664d;letter-spacing:-.04em}.focus-explanation{font-size:13px;color:#425b50;margin:7px 0 14px}.answer-table tr.target-case{box-shadow:inset 3px 0 #2a9676}.target-tag{display:block;font-size:10px;color:#12664d;margin-top:5px}.focus-panel .button{border-color:#8bb6a6}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>500문제 · 세 답 비교</h1><p>전체 500문제의 R-Zero majority vote, Model answer, GPT answer를 나란히 봅니다.</p></div></header>
+<noscript>답 목록과 검색을 사용하려면 JavaScript를 켜 주세요. 인터넷 연결은 필요하지 않습니다.</noscript>
+<div id="error" role="alert"></div>
+<main class="wrap">
+  <div class="definitions">
+    <div class="definition"><strong>R-Zero majority vote</strong><p>Qwen이 10번 푼 답을 투표해 고른 답</p></div>
+    <div class="definition"><strong>Model answer</strong><p>Qwen이 중복 제거한 후보들을 보고 한 번 선택한 답</p></div>
+    <div class="definition"><strong>GPT answer</strong><p>GPT가 질문만 보고 한 번 푼 답 · <span id="gpt-model"></span></p></div>
+  </div>
+  <section class="panel focus-panel" aria-labelledby="focus-title">
+    <h2 id="focus-title" class="focus-title">확인하려는 경우: majority는 다르고, Model answer와 GPT answer는 같음</h2>
+    <div id="focus-count" class="focus-count"></div>
+    <p id="focus-explanation" class="focus-explanation"></p>
+    <button class="button" id="show-target">해당 15문제 보기</button>
+    <p class="note">비율의 기본 분모는 실험한 전체 500문제입니다. 이 조건의 발생 비율이며 전체 오답률은 아닙니다. 아래 전체 목록에서도 해당 문제에 표시를 붙였습니다.</p>
+  </section>
+  <section class="panel" aria-labelledby="summary-title">
+    <h2 id="summary-title">전체 500문제 비교</h2>
+    <div class="table-scroll"><table class="summary-table"><thead><tr><th>비교</th><th class="num">같은 답</th><th class="num">다른 답</th><th class="num">비교 어려움</th><th class="num">합계</th></tr></thead><tbody id="pair-summary"></tbody></table></div>
+    <p class="note">각 줄의 합계는 모두 500개입니다. ‘비교 어려움’은 답을 추출하지 못했거나 같은 답인지 자동 비교를 마치지 못한 경우입니다. 표기가 달라도 같은 뜻이면 같은 답으로 봅니다. GPT 답도 틀릴 수 있으므로, 이 표는 정답률이 아닙니다.</p>
+  </section>
+  <section class="panel" id="answer-list" aria-labelledby="list-title">
+    <h2 id="list-title">질문과 세 답</h2>
+    <div class="toolbar">
+      <label>검색<input type="search" id="search" placeholder="질문, ID, 답 검색" autocomplete="off"></label>
+      <label>보기<select id="filter"><option value="all">전체 500문제</option><option value="target">목표 조건: majority ≠ Model = GPT</option><option value="majority_model">majority와 Model answer가 다른 문제</option><option value="majority_gpt">majority와 GPT answer가 다른 문제</option><option value="model_gpt">Model answer와 GPT answer가 다른 문제</option><option value="any_difference">어느 두 답이라도 다른 문제</option><option value="unavailable">비교 어려움이 있는 문제</option></select></label>
+      <button class="button" id="reset">전체 500개 보기</button>
+      <button class="button" id="export-csv">목록 CSV 저장</button>
+    </div>
+    <div class="list-head"><span id="list-count" aria-live="polite"></span><span>질문 번호를 누르면 전체 질문과 풀이를 볼 수 있습니다.</span></div>
+    <div class="table-scroll"><table class="answer-table"><thead><tr><th>질문</th><th>R-Zero majority vote</th><th>Model answer</th><th>GPT answer</th></tr></thead><tbody id="answer-rows"></tbody></table></div>
+    <div class="pagination"><button class="button" id="prev">← 이전</button><span id="page-label"></span><button class="button" id="next">다음 →</button></div>
+  </section>
+  <section class="panel" id="question-detail" aria-labelledby="detail-title">
+    <div class="detail-header"><h2 id="detail-title">질문 상세</h2><button class="button" id="back-to-list">목록으로 ↑</button></div>
+    <article id="detail"></article>
+  </section>
+  <details class="panel" id="analysis-panel"><summary>목표 조건의 분석 결과 더 보기</summary><div id="analysis" class="analysis-text"></div></details>
+  <details class="panel"><summary>실험 설정과 비교 기준</summary><div id="method" class="analysis-text"></div><pre id="provenance" class="raw"></pre></details>
+  <div id="footer" class="footer"></div>
+</main>
+<script id="report-data" type="application/json">__REPORT_DATA__</script>
+<script>
+"use strict";
+const D=JSON.parse(document.getElementById("report-data").textContent);
+const $=id=>document.getElementById(id);
+const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const relationText={same:"같은 답",different:"다른 답",unavailable:"비교 어려움"};
+const pageSize=25;
+let page=0,visible=D.rows,selected=D.rows[0]?.id;
+function answer(r,kind){return kind==="majority"?r.majority_vote.answer:kind==="model"?r.selection.answer:r.gpt.boxed_answer;}
+function available(text){return typeof text==="string"&&text!==""&&text!=="None";}
+function answerHTML(r,kind){const value=answer(r,kind);return available(value)?`<pre class="answer">${esc(value)}</pre>`:`<span class="answer-empty">${kind==="model"?"답 선택 실패":"답 추출 실패"}</span>`;}
+function badge(key,prefix=""){return `<span class="badge ${key}">${esc(prefix)}${relationText[key]}</span>`;}
+function filteredRows(rows,filter,search){const term=search.trim().toLocaleLowerCase();return rows.filter(r=>{
+ const states=Object.values(r.comparison);
+ const keep=filter==="all"||filter==="target"&&r.target_condition||filter==="any_difference"&&states.includes("different")||filter==="unavailable"&&states.includes("unavailable")||r.comparison[filter]==="different";
+ return keep&&(!term||[r.id,r.question,answer(r,"majority"),answer(r,"model"),answer(r,"gpt")].join(" ").toLocaleLowerCase().includes(term));
+});}
+function refresh(){visible=filteredRows(D.rows,$("filter").value,$("search").value);page=0;renderRows();}
+function showFilter(key){$("filter").value=key;$("search").value="";refresh();$("answer-list").scrollIntoView({behavior:"smooth",block:"start"});}
+function reset(){showFilter("all");}
+function renderRows(){
+ const pages=Math.max(1,Math.ceil(visible.length/pageSize));page=Math.max(0,Math.min(page,pages-1));const start=page*pageSize,items=visible.slice(start,start+pageSize);
+ $("list-count").textContent=visible.length===D.rows.length?`전체 ${D.rows.length}개 · ${start+1}–${Math.min(start+pageSize,visible.length)}번 표시`:`전체 ${D.rows.length}개 중 조건에 맞는 ${visible.length}개 · ${visible.length?start+1:0}–${Math.min(start+pageSize,visible.length)}번 표시`;
+ $("answer-rows").innerHTML=items.length?items.map(r=>`<tr class="${r.id===selected?"selected ":""}${r.target_condition?"target-case":""}"><td><button class="question-button" data-id="${esc(r.id)}">#${r.number} · ${esc(r.id.split("/").slice(-1)[0])}</button>${r.target_condition?'<span class="target-tag">Model = GPT ≠ majority</span>':""}<p class="preview">${esc(r.question)}</p></td><td>${answerHTML(r,"majority")}</td><td>${answerHTML(r,"model")}${badge(r.comparison.majority_model,"majority와 ")}</td><td>${answerHTML(r,"gpt")}${badge(r.comparison.majority_gpt,"majority와 ")}${badge(r.comparison.model_gpt,"Model과 ")}</td></tr>`).join(""):'<tr><td colspan="4" class="empty">조건에 맞는 문제가 없습니다.</td></tr>';
+ $("answer-rows").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>showQuestion(b.dataset.id)));
+ $("page-label").textContent=`${page+1} / ${pages} 페이지`;$("prev").disabled=page===0;$("next").disabled=page===pages-1;$("export-csv").disabled=visible.length===0;
+}
+function showQuestion(id){selected=id;renderRows();renderDetail();$("question-detail").scrollIntoView({behavior:"smooth",block:"start"});}
+function renderDetail(){
+ const r=D.rows.find(row=>row.id===selected);if(!r){$("detail").textContent="질문을 선택하세요.";return;}
+ const a=r.target_audit||r.audit;
+ const audit=a?`<details><summary>이 문제를 직접 계산해 확인한 결과</summary>${a.interpretation_note?`<p>${esc(a.interpretation_note)}</p>`:""}<p>확인한 답${a.verification_status==="definition_caveat"?" (최종 수정 정의 기준)":""}: <strong>${esc(a.reference_answer)}</strong></p><p class="small">majority: ${a.majority_correct?"정답":"오답"} · Model answer: ${a.selection_correct?"정답":"오답"} · GPT answer: ${a.gpt_correct?"정답":"오답"}</p><p>${esc(a.method)}</p><pre class="raw">${esc(JSON.stringify(a.evidence,null,2))}</pre><details><summary>재현 코드</summary><pre class="raw">${esc("from collections import Counter\nfrom itertools import product, permutations\nfrom math import isqrt, comb, gcd\n\n"+a.code)}</pre></details></details>`:"";
+ $("detail").innerHTML=`<p class="small muted">#${r.number} · ${esc(r.id)}</p><div class="question-full">${esc(r.question)}</div><div class="answers"><div class="answer-box"><strong>R-Zero majority vote</strong>${answerHTML(r,"majority")}</div><div class="answer-box"><strong>Model answer</strong>${answerHTML(r,"model")}</div><div class="answer-box"><strong>GPT answer</strong>${answerHTML(r,"gpt")}</div></div><div class="detail-relations"><span>majority ↔ Model: ${badge(r.comparison.majority_model)}</span><span>majority ↔ GPT: ${badge(r.comparison.majority_gpt)}</span><span>Model ↔ GPT: ${badge(r.comparison.model_gpt)}</span></div><details><summary>투표 상세 보기 · 10개 답과 나온 횟수</summary><p class="small">R-Zero에서 같은 뜻으로 묶은 majority 답의 득표는 ${r.majority_vote.count}/${r.majority_vote.denominator}입니다. 아래 표는 문자열이 같은 답을 센 횟수이므로 수식 표기가 다르면 별도 행입니다.</p><table class="vote-table"><thead><tr><th>기존 응답에서 추출한 답</th><th class="num">나온 횟수</th></tr></thead><tbody>${Object.entries(r.answer_counts).sort((a,b)=>b[1]-a[1]).map(([value,n])=>`<tr><td>${esc(available(value)?value:"[답 추출 실패]")}</td><td>${n}회</td></tr>`).join("")}</tbody></table><details><summary>10개 답을 나온 순서대로 보기</summary><pre class="raw">${esc(r.sample_answers.map((value,i)=>`${i+1}. ${available(value)?value:"[답 추출 실패]"}`).join("\n"))}</pre></details></details><details><summary>Model answer의 풀이 원문</summary><pre id="model-response" class="raw"></pre></details><details><summary>GPT answer의 풀이 원문</summary><pre id="gpt-response" class="raw"></pre></details>${audit}<details><summary>입력과 자동 비교의 상세 기록</summary><pre id="raw-record" class="raw"></pre><button class="button" id="export-question">이 문제 JSON 저장</button></details>`;
+ $("model-response").textContent=r.selection.response;$("gpt-response").textContent=r.gpt.response;
+ $("raw-record").textContent=JSON.stringify({model_input:r.selection.prompt,gpt_input:r.question,model_selection_status:r.selection.status,gpt_answer_status:r.gpt.answer_status,majority_gpt:r.gpt_comparison.gpt_vs_majority,model_gpt:r.gpt_comparison.gpt_vs_selection},null,2);
+ $("export-question").addEventListener("click",()=>download(`${r.id.replaceAll("/","_")}.json`,JSON.stringify(r,null,2),"application/json"));
+}
+function download(name,text,type){const blob=new Blob([(type==="text/csv"?"\ufeff":"")+text],{type:`${type};charset=utf-8`}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function csvCell(value){let text=value==null?"":String(value);if(/^[=+\-@]/.test(text))text="'"+text;return '"'+text.replaceAll('"','""')+'"';}
+function exportCSV(){const fields=["number","id","question","R-Zero majority vote","Model answer","GPT answer","majority vs Model","majority vs GPT","Model vs GPT"];const records=visible.map(r=>[r.number,r.id,r.question,answer(r,"majority"),answer(r,"model"),answer(r,"gpt"),relationText[r.comparison.majority_model],relationText[r.comparison.majority_gpt],relationText[r.comparison.model_gpt]]);download("three_answers.csv",[fields,...records].map(row=>row.map(csvCell).join(",")).join("\r\n"),"text/csv");}
+function initialize(){
+ $("gpt-model").textContent=D.gpt_analysis.plan.gpt_model;
+ $("pair-summary").innerHTML=D.simple_pairs.map(p=>`<tr><td>${esc(p.left)} ↔ ${esc(p.right)}</td><td class="num">${p.same}</td><td class="num"><button class="count-button" data-filter="${p.key}">${p.different}</button></td><td class="num">${p.unavailable}</td><td class="num"><strong>${p.total}</strong></td></tr>`).join("");
+ $("pair-summary").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>showFilter(b.dataset.filter)));
+ const target=D.target_analysis;
+ $("focus-count").textContent=`${target.target_count} / ${target.questions}개 · ${(100*target.rate_all_questions).toFixed(2)}%`;
+ $("focus-explanation").textContent=`Qwen이 고른 답은 GPT와 같지만, 투표로 뽑은 답은 달랐습니다. 이 ${target.target_count}개 중 ${target.target_training_filter_kept}개는 R-Zero 학습용 필터를 통과했습니다.`;
+ $("show-target").textContent=`해당 ${target.target_count}문제 보기`;
+ $("show-target").addEventListener("click",()=>showFilter("target"));
+ $("analysis").innerHTML=`<h3>보고 싶은 비율</h3><p><strong>majority ≠ Model answer = GPT answer</strong>인 경우는 전체 ${target.questions}문제 중 ${target.target_count}개, ${(100*target.rate_all_questions).toFixed(2)}%입니다. majority와 Model answer가 달랐던 ${target.majority_model_disagreements}개만을 분모로 쓰면 ${target.target_count}/${target.majority_model_disagreements}, ${(100*target.rate_among_disagreements).toFixed(2)}%입니다. 130개는 전체 실험 수가 아닙니다.</p><h3>두 답이 실제로 맞는지도 확인했습니다</h3><p>이 ${target.target_count}개를 직접 확인한 결과, ${target.verified_valid_target_cases}개에서는 Qwen과 GPT의 답이 맞고 majority 답이 틀렸습니다. 나머지 ${target.definition_caveat_cases}개는 원문에 초안과 수정된 정의가 함께 있어, 최종 수정 정의를 적용할 때만 두 답이 맞는 것으로 확인했습니다. 이 1개는 명확한 valid 문제의 확정 반례 수에 넣지 않았습니다.</p><h3>학습 목표와 연결하면</h3><p>목표 조건 ${target.target_count}개 중 ${target.target_training_filter_kept}개는 학습용 필터를 통과했고, 그중 ${target.verified_valid_target_training_kept}개는 valid한 문제에서 majority가 오답을 골랐음을 확인했습니다. 예를 들어 거듭제곱 삼각형 문제는 정답 42가 기존 응답에 3번 있었지만, 오답 75가 7번 나와 majority가 75를 선택했습니다. 후보를 보여주자 Qwen은 42를 선택했고 GPT도 42를 냈습니다.</p><p><strong>따라서 모델이 정답을 만들어 내고 선택할 수도 있는데, 투표 결과로 만든 학습 답은 오답이 되는 사례가 있습니다.</strong> 다만 이 실험에서 실제 재학습을 하지는 않았으므로, 이것 때문에 최종 학습 성능이 얼마나 나빠졌는지는 아직 측정하지 않았습니다.</p><details><summary>목표 조건 15개와 직접 확인한 답</summary><table class="vote-table"><thead><tr><th>문제</th><th>majority</th><th>Model</th><th>GPT</th><th>확인한 답</th></tr></thead><tbody>${target.cases.map(c=>`<tr><td><button class="question-button" data-id="${esc(c.id)}">${esc(c.id.split("/").slice(-1)[0])}</button>${c.verification_status==="definition_caveat"?"<br>수정 정의 기준":""}</td><td>${esc(c.majority_answer)}</td><td>${esc(c.selection_answer)}</td><td>${esc(c.gpt_answer)}</td><td>${esc(c.reference_answer)}</td></tr>`).join("")}</tbody></table></details>`;
+ $("analysis").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>showQuestion(b.dataset.id)));
+ $("method").innerHTML=`<p>Qwen: ${esc(D.plan.models.solver.repo)} · GPT: ${esc(D.gpt_analysis.plan.gpt_model)}</p><p>같은 답인지 비교할 때는 저장된 R-Zero의 동치 판정을 사용했습니다. 따라서 <code>0.5</code>와 <code>\\frac{1}{2}</code>처럼 표기가 다른 답도 같은 답으로 볼 수 있습니다.</p><p>majority 답 추출 실패 7개, Model answer 선택 실패 7개, GPT 답 추출 실패 1개가 있습니다. 이 문제들도 목록에 남겨 두었습니다. 자동 비교가 판정을 내리지 못한 경우도 ‘비교 어려움’으로 표시합니다.</p>`;
+ $("provenance").textContent=JSON.stringify({questions:D.rows.length,majority_run:D.plan.source_run,model_answer_run:D.run_directory,gpt_answer_run:D.gpt_analysis.plan.gpt_run,comparison_run:D.gpt_analysis.directory,generated_at:D.generated_at},null,2);
+ $("footer").textContent=`500문제 전체 · 인터넷 연결 없이 report.html 하나로 열 수 있습니다. · 생성 ${D.generated_at}`;
+ $("search").addEventListener("input",refresh);$("filter").addEventListener("change",refresh);$("reset").addEventListener("click",reset);$("export-csv").addEventListener("click",exportCSV);
+ $("prev").addEventListener("click",()=>{page--;renderRows();});$("next").addEventListener("click",()=>{page++;renderRows();});$("back-to-list").addEventListener("click",()=>$("answer-list").scrollIntoView({behavior:"smooth",block:"start"}));
+ refresh();renderDetail();
+}
+try{initialize();}catch(error){$("error").style.display="block";$("error").textContent=`보고서 표시 오류: ${error.message}`;throw error;}
+</script>
+</body>
+</html>

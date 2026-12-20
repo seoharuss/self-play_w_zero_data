@@ -375,3 +375,10 @@ iteration 1의 수치입니다. R-Zero 쪽은 `final_head_smoke_rzero`(Challenge
 - 논문의 3회 실행이 `VOCAB_SEED`를 바꿨는지. 공개된 script에는 바꾸는 곳이 없습니다.
 - official code의 질문 생성 prompt가 논문 실험에 실제로 쓰였는지는 코드와 부록 C의 예시로 추정한 것입니다. 저자에게 확인한 것은 아닙니다.
 - 8B launcher는 R-Zero 포팅에서도 실행된 적이 없습니다.
+
+## 11. 서버 full 완료와 평가 준비 (2026-11-20)
+
+- `vd4b_full_20261118T190532_283859`: 10 iteration 완료, Slurm `283859` = `COMPLETED`, `0:0`, 17시간 19분 29초. Solver export 10개 확인.
+- 사용자 결정: base와 Solver iter 1~10을 temperature **0.7**로 평가. 12종 mean@16/mean@64, 최대 16,384 tokens, top_p·top_k 미지정, 기존 채점 규칙. 기존 R-Zero 서버 평가와 같은 설정.
+- `Vocab-Dropout/inki-server/eval.sh`: 모델별 4 GPU array task, 동시 1개, `own`, 6시간. 별도 평가 사본의 temperature만 변경하며 공통 `evaluate/`와 학습 사본은 보존.
+- 결과: `<run>/eval/{base,iter1..iter10}/`, 검증 후 `eval/benchmark_results.md` 자동 갱신. 사용자 요청으로 **평가 미제출**, 측정 점수 없음.

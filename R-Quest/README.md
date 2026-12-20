@@ -208,6 +208,12 @@ each stage accepted, and `no_verdict`: verifications that ended without a verdic
 as wrong. Use a new `<out_dir>` for every checkpoint; one that holds another model's responses,
 or responses sampled under other settings, is refused.
 
+Server evaluation for the completed 10-iteration run uses **temperature 0.7**, approved on
+2026-11-20, via [`inki-server/eval.sh`](inki-server/eval.sh). It freezes a separate evaluation
+snapshot and retains the 12 benchmarks, mean@16/mean@64, 16384-token limit, prompts and grading
+described above. The shared evaluator's default remains 1.0. See the
+[server evaluation instructions](inki-server/README.md) for submission and automatic Markdown reports.
+
 ## wandb
 
 Each stage's trainer logs to its own run as it trains. When an iteration ends,

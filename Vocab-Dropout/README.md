@@ -101,7 +101,7 @@ Kept the same as `../R-Zero`, for the comparison:
 | Solver label | the Challenger's answer | the Challenger's answer | the Solver's majority answer |
 | Solver reward | 0/1 | 0.9 x correct + 0.1 x `<think>` format | 0/1 |
 | Iterations | 5 | 5 | 10 |
-| Evaluation | 6 benchmarks, temperature 0.7, `math_verify` | | the 12 math benchmarks, as in R-Zero |
+| Evaluation | 6 benchmarks, temperature 0.7, `math_verify` | | 12 math benchmarks; shared default temperature 1.0, server evaluation 0.7 (user decision, 2026-11-20) |
 
 Chosen for the mask:
 
@@ -157,6 +157,12 @@ Solver steps per iteration, 10 iterations, lr 1e-6, 8000 questions per iteration
 [0.25, 0.75].
 
 ## Logs
+
+Server evaluation: [inki-server/eval.sh](inki-server/eval.sh) evaluates the base model and
+Solver iterations 1–10 at temperature **0.7**, as requested on 2026-11-20. It freezes a separate
+evaluation snapshot and writes validated tables to `runs/<run>/eval/benchmark_results.md`.
+The shared `evaluate/` defaults remain temperature 1.0; see [server instructions](inki-server/README.md)
+for submission and resume commands.
 
 Besides R-Zero's:
 

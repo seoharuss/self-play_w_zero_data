@@ -1,0 +1,8 @@
+.venv/
+cache/
+results/
+preflight/
+# Keep model.lock.json: it pins the embedding model revision.
+__pycache__/
+.pytest_cache/
+question-diversity-*.log

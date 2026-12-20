@@ -1,0 +1,3 @@
+# Install on login into the dedicated Conda environment, never r-self.
+vllm==0.34.0
+pytest==9.2.0

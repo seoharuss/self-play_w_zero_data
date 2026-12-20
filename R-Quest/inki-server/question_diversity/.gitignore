@@ -1,0 +1,8 @@
+# Downloaded models and package installation records.
+/cache/
+
+# Extracted questions, embeddings, metrics and verification runs.
+/results/
+/preflight/
+
+# Keep model.lock.json: it pins the embedding model revision.

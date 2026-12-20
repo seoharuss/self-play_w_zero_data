@@ -1,0 +1,3 @@
+# Separate import overlay; never replace r-self's existing ANTLR 4.9 dependency.
+antlr4-python3-runtime==4.11.1
+chardet==5.2.0
